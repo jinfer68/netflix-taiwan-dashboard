@@ -1,0 +1,103 @@
+/* 顏色與字體都來自 config/design.json（與粉絲專頁圖卡共用），由 data/design.ts 在啟動時寫成 CSS 變數；這裡不寫色碼。
+   版面仍是陽春版，各頁的使用者體驗之後逐頁改。 */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 15px/1.6 var(--font), -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-synthesis: none; }   /* 粉圓只有一種字重，不做假粗體；層級靠字級與深淺（與圖卡相同） */
+a { color: inherit; }
+.app { max-width: 1200px; margin: 0 auto; padding: 0 16px 40px; }
+.site-header { border-top: 6px solid var(--accent); display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.brand { font-size: 20px; color: var(--accent); text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; }
+.nav-zone { display: flex; gap: 10px; align-items: baseline; }
+.nav-zone-label { font-size: 12px; color: var(--muted); }
+nav a { text-decoration: none; padding-bottom: 2px; }
+nav a.active { border-bottom: 2px solid var(--accent); color: var(--accent); }
+.site-footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 12px; }
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 20px 0 12px; }
+.page-head h1 { margin: 0; font-size: 28px; }
+.page-head p { margin: 4px 0 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.select { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+select, input, button { font: inherit; padding: 4px 8px; border: 1px solid var(--rule); background: var(--white); color: var(--ink); border-radius: 6px; }
+button { cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+.toggle button.on { background: var(--accent); color: var(--white); border-color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.status { padding: 40px 0; color: var(--muted); }
+h2 { font-size: 20px; margin: 28px 0 8px; }
+h3 { color: var(--accent); }
+h3 { font-size: 15px; margin: 18px 0 6px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 32px; }
+.top-list { list-style: none; padding: 0; margin: 0; }
+.top-list li { display: grid; grid-template-columns: 28px 40px 1fr auto; grid-template-areas: "r p i c" "r p s s"; gap: 0 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--rule); align-items: center; }
+.top-list .rank { grid-area: r; font-size: 26px; font-variant-numeric: tabular-nums; }
+.top-list .poster { grid-area: p; width: 40px; height: 60px; object-fit: cover; background: var(--rule); }
+.top-list .info { grid-area: i; display: grid; }
+.top-list .change { grid-area: c; font-size: 13px; }
+.top-list .change.up, .top-list .change.new { color: var(--accent); }
+.top-list .small { grid-area: s; }
+.facts, .compact { margin: 0; padding-left: 20px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { color: var(--muted); font-size: 12px; }
+td.name { white-space: normal; min-width: 160px; }
+.scroll-x { overflow-x: auto; }
+.matrix .day { font-size: 11px; padding: 4px 2px; text-align: center; }
+.matrix .cell { text-align: center; padding: 4px 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.matrix .r1, .matrix .r2, .matrix .r3 { background: var(--accent-soft); }
+.matrix .r4, .matrix .r5, .matrix .r6 { background: color-mix(in srgb, var(--accent-soft) 50%, var(--accent-tint)); }
+.matrix .r7, .matrix .r8, .matrix .r9, .matrix .r10 { background: var(--accent-tint); }
+.trend td { position: relative; min-width: 64px; }
+.trend .bar { position: absolute; left: 0; top: 20%; height: 60%; background: var(--accent-tint); }
+.trend .bar-label { position: relative; font-variant-numeric: tabular-nums; }
+.year-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.crosstab td { text-align: right; font-variant-numeric: tabular-nums; }
+.crosstab td.name { text-align: left; }
+.tag { margin-left: 6px; font-size: 11px; color: var(--accent); border: 1px solid var(--accent); padding: 0 3px; }
+.pager { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+.title-top { display: flex; flex-wrap: wrap; gap: 20px; }
+.poster-lg { width: 180px; height: auto; align-self: flex-start; }
+.stats-line { font-size: 16px; }
+.facts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 20px; margin: 0; }
+.facts-grid dt { font-size: 12px; color: var(--muted); }
+.facts-grid dd { margin: 0; }
+.spark { display: flex; align-items: flex-end; gap: 1px; height: 80px; min-width: 100%; border-bottom: 1px solid var(--rule); }
+.spark-col { flex: 1 0 4px; height: 100%; display: flex; align-items: flex-end; }
+.spark-bar { width: 100%; background: var(--accent); }
+.spark-bar.missing { height: 100% !important; background: var(--paper-raised); }
+@media (max-width: 600px) { .page-head h1 { font-size: 20px; } }
+/* 圖表：系列色 --s0…--s7 來自 design.json 的 series；產地類型的線由元件直接給固定色 */
+.chart { margin: 8px 0 4px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .shade { fill: var(--rule); opacity: .7; }
+.legend i.shade-key { height: 12px; background: var(--rule); }
+.chart .grid { stroke: var(--rule); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .series path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.series.s0 path, .key.s0 i { stroke: var(--s0); background: var(--s0); } .series.s0 circle { fill: var(--s0); }
+.series.s1 path, .key.s1 i { stroke: var(--s1); background: var(--s1); } .series.s1 circle { fill: var(--s1); }
+.series.s2 path, .key.s2 i { stroke: var(--s2); background: var(--s2); } .series.s2 circle { fill: var(--s2); }
+.series.s3 path, .key.s3 i { stroke: var(--s3); background: var(--s3); } .series.s3 circle { fill: var(--s3); }
+.series.s4 path, .key.s4 i { stroke: var(--s4); background: var(--s4); } .series.s4 circle { fill: var(--s4); }
+.series.s5 path, .key.s5 i { stroke: var(--s5); background: var(--s5); } .series.s5 circle { fill: var(--s5); }
+.series.s6 path, .key.s6 i { stroke: var(--s6); background: var(--s6); } .series.s6 circle { fill: var(--s6); }
+.series.s7 path, .key.s7 i { stroke: var(--s7); background: var(--s7); } .series.s7 circle { fill: var(--s7); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.legend .key { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { display: inline-block; width: 12px; height: 3px; }
+.chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.chart-head h2 { margin-bottom: 0; }
+.download { font-size: 12px; padding: 2px 8px; }
+.top-list .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 產地類型標籤：實心色塊白字，與圖卡相同 */
+.group-tag { display: inline-block; padding: 0 6px; border-radius: 4px; color: var(--white); font-size: 12px; line-height: 20px; }
+.box td.num, .box th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.box sup { color: var(--muted); }
+.source { margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--rule); color: var(--muted); }
+/* 院線到串流：散布圖的點、百分比堆疊條 */
+.chart .dot { fill-opacity: 0.7; stroke: var(--white); stroke-width: 0.5; }
+.stack { display: flex; height: 14px; min-width: 120px; border-radius: 3px; overflow: hidden; background: var(--rule); }
+.stack span { display: block; height: 100%; }

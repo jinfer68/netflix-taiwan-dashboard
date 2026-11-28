@@ -1,0 +1,113 @@
+// 趨勢：各面向名額佔比隨時間的變化（折線圖＋表格）、1–12 月的季節曲線、各年積分前 10
+import { useData } from '../data/load'
+import { TREND_DIMS } from '../data/types'
+import type { TrendDim } from '../data/types'
+import { originName, pct, titleName } from '../data/select'
+import { byGroupOrder, groupColor, groupLabel } from '../data/design'
+import { CatToggle, PageHead, Select, Status, TitleLink, useCat } from '../components/ui'
+import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
+import { seasonality, shareSeries } from '../data/calc'
+import { useQueryParam } from '../router'
+import { ShareBar } from '../components/ShareBar'
+
+const DIM_LABEL: Record<TrendDim, string> = {
+  group: '產地類型', origin: '產地', form: '形式', genres: '細類型', themes: '主題', original: '原創', age: '上架時距',
+}
+const MULTI: TrendDim[] = ['genres', 'themes']
+
+export default function Trends() {
+  const [cat] = useCat()
+  const [dim, setDim] = useQueryParam('dim', 'group')
+  const [level, setLevel] = useQueryParam('level', 'year')
+  const [topN, setTopN] = useQueryParam('top', '8')
+  const { data, error } = useData('trends', 'titles')
+  if (!data) return <Status error={error} />
+  const d = (TREND_DIMS as string[]).includes(dim) ? (dim as TrendDim) : 'group'
+  const lv = data.trends[level === 'month' ? 'month' : 'year']
+  const block = lv[cat]
+  const byId = new Map(data.titles.map(t => [t.id, t]))
+  const values = Object.entries(block.dims[d])
+    .map(([k, s]) => ({ k, s, total: s.slots.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, Number(topN) || 8)
+    .sort((a, b) => (d === 'group' ? byGroupOrder(a.k, b.k) : 0))  // 產地類型照固定順序
+  const label = (k: string) => (d === 'group' ? groupLabel(k, cat) : d === 'origin' ? originName(k) : k)
+  const color = (k: string) => (d === 'group' ? groupColor(k) : undefined)
+  const lines = values.slice(0, 8).map(v => ({ key: v.k, label: label(v.k), color: color(v.k), values: shareSeries(lv, cat, v.s) }))
+  const top = Math.max(0.1, ...lines.flatMap(l => l.values.filter((x): x is number => x != null)))
+  const yMax = Math.min(1, Math.ceil(top * 10) / 10)
+  const yTicks = [0, yMax / 2, yMax]
+  const months = Array.from({ length: 12 }, (_, i) => `${i + 1} 月`)
+  const mBlock = data.trends.month[cat].dims[d]
+  const seasonLines = values.slice(0, 8).filter(v => mBlock[v.k])
+    .map(v => ({ key: v.k, label: label(v.k), color: color(v.k), values: seasonality(data.trends.month, cat, mBlock[v.k]) }))
+  const sTop = Math.max(0.1, ...seasonLines.flatMap(l => l.values.filter((x): x is number => x != null)))
+  const sMax = Math.min(1, Math.ceil(sTop * 10) / 10)
+  const last = lv.keys.length - 1
+  const latest: Record<string, number> = {}
+  Object.entries(block.dims.group).forEach(([g, sr]) => { if (sr.slots[last]) latest[g] = sr.slots[last] })
+  return (
+    <>
+      <PageHead title="趨勢"
+        note={<>名額佔比＝該類作品佔了多少日榜位置。{MULTI.includes(d) ? '一部作品可有多個類型或主題，佔比加總會超過 100%。' : ''}缺資料多的期間（2021、2023）看比例，不看總數。</>}>
+        <CatToggle />
+        <Select label="面向" value={d} onChange={setDim} options={TREND_DIMS.map(x => ({ value: x, label: DIM_LABEL[x] }))} />
+        <Select label="單位" value={level} onChange={setLevel} options={[{ value: 'year', label: '年' }, { value: 'month', label: '月' }]} />
+        <Select label="顯示" value={topN} onChange={setTopN} options={['5', '8', '12', '20'].map(n => ({ value: n, label: `前 ${n} 名` }))} />
+      </PageHead>
+      <ShareBar title={`${lv.keys[last]}${level === 'month' ? '' : ' 年'}各產地類型占幾成名額（${block.slots[last]} 個名額）`} counts={latest} cat={cat} unit="個名額" />
+      <div className="chart-head">
+        <h2>名額佔比（{level === 'month' ? '每月' : '每年'}，前 {lines.length} 名）</h2>
+        <DownloadCsv name={`趨勢-${cat}-${DIM_LABEL[d]}-${level === 'month' ? '每月' : '每年'}`} header={[level === 'month' ? '月份' : '年份', ...lines.map(l => l.label)]}
+          rows={linesToRows(lv.keys, lines)} />
+      </div>
+      <LineChart label={`${DIM_LABEL[d]}名額佔比`} x={lv.keys} min={0} max={yMax} ticks={yTicks} fmt={pctFmt} lines={lines} />
+      <div className="chart-head">
+        <h2>季節曲線（各年同月平均）</h2>
+        <DownloadCsv name={`季節曲線-${cat}-${DIM_LABEL[d]}`} header={['月份', ...seasonLines.map(l => l.label)]} rows={linesToRows(months, seasonLines)} />
+      </div>
+      <LineChart label={`${DIM_LABEL[d]}的季節曲線`} x={months} min={0} max={sMax} ticks={[0, sMax / 2, sMax]} fmt={pctFmt} lines={seasonLines} />
+      <p className="muted small">每個月份取各年同月名額佔比的平均，缺資料的月份不算；看寒暑假、年底是否有固定變化。</p>
+      <h2>逐{level === 'month' ? '月' : '年'}數字</h2>
+      <div className="scroll-x">
+        <table className="trend">
+          <thead>
+            <tr><th>{DIM_LABEL[d]}</th>{lv.keys.map(k => <th key={k}>{k}</th>)}</tr>
+          </thead>
+          <tbody>
+            {values.map(v => (
+              <tr key={v.k}>
+                <td className="name">{label(v.k)}</td>
+                {lv.keys.map((k, i) => {
+                  const share = block.slots[i] ? v.s.slots[i] / block.slots[i] : 0
+                  return (
+                    <td key={k} title={`${v.s.titles[i]} 部作品・${v.s.score[i]} 分`}>
+                      <span className="bar" style={{ width: `${Math.round(share * 100)}%` }} />
+                      <span className="bar-label">{pct(v.s.slots[i], block.slots[i])}</span>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+            <tr className="muted">
+              <td>有資料天數</td>{lv.days.map((n, i) => <td key={i}>{n}</td>)}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {level !== 'month' && (
+        <>
+          <h2>各年積分前 10</h2>
+          <div className="year-tops">
+            {lv.keys.map((k, i) => (
+              <div key={k}>
+                <h3>{k}</h3>
+                <ol className="compact">{block.top[i].map(id => <li key={id}><TitleLink id={id} name={titleName(byId.get(id))} cat={cat} /></li>)}</ol>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  )
+}

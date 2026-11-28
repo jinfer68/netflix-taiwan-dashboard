@@ -1,0 +1,14 @@
+/* 產地占比條與長度條（數據條版面共用）；顏色來自 config/design.json，這裡不寫色碼 */
+.share h2 { font-size: 15px; color: var(--ink2); margin: 0 0 6px; }
+.share-bar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; }
+.share-bar span { display: grid; place-items: center; color: var(--white); font-size: 12px; white-space: nowrap; overflow: hidden; min-width: 0; }
+.share-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 32px; margin: 8px 0 20px; }
+.length-bar { display: flex; align-items: center; gap: 6px; min-width: 120px; }
+.length-bar i { display: block; height: 8px; border-radius: 4px; flex: none; }
+.length-bar b { font-weight: 400; color: var(--ink2); font-size: 12px; white-space: nowrap; }
+.pct-bar { display: grid; gap: 4px; margin: 4px 0 12px; max-width: 520px; }
+.pct-label { font-size: 13px; color: var(--ink2); }
+.pct-track { display: block; height: 10px; border-radius: 5px; background: var(--rule); overflow: hidden; }
+.pct-track i { display: block; height: 100%; }
+.ratio-up { color: var(--accent); }
+.ratio-down { color: var(--muted); }

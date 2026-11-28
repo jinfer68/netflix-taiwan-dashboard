@@ -1,0 +1,273 @@
+// 資料格式與 web/README.md 一致；改欄位時兩邊一起改（產生端是 scripts/build_web_data.py）
+
+export type Cat = 'tv' | 'film'
+export const CATS: Cat[] = ['tv', 'film']
+
+export interface Stats {
+  score: number
+  days: number
+  best: number | null
+  days_at_best: number
+  streak: number
+  first: string | null
+  last: string | null
+  weeks: number | null
+}
+
+export interface Title {
+  id: string
+  type: Cat
+  zh: string
+  en: string | null
+  aliases: string[]
+  season: number | null
+  series: string | null
+  form: string[]
+  genres: string[]
+  themes: string[]
+  origin: string | null
+  group: string               // 產地類型（config/design.json）
+  co_origins: string[]
+  original: boolean | null
+  tmdb_id: number | null
+  first_seen: string | null
+  premiere?: string | null
+  episodes?: number | null
+  runtime?: number | null
+  tw_release?: string | null
+  rating_tw?: string | null
+  cast?: string[]
+  directors?: string[]
+  creators?: string[]
+  companies?: string[]
+  providers_tw?: string[]
+  collection?: { id: number; name: string } | null
+  vote?: { avg: number; count: number } | null
+  poster?: string | null
+  release?: { type: string; weeks: number | null; episodes: number | null }
+  boxoffice?: TitleBoxOffice
+  metrics?: TitleMetrics
+  stats: Stats
+}
+
+/** 台灣院線累計票房（只有對上的電影才有；格式見 web/README.md） */
+export interface TitleBoxOffice {
+  amount: number
+  tickets: number
+  release: string
+  names: string[]
+  match: 'auto' | 'manual'
+  days_to_chart: number | null
+  through: string
+  incomplete: boolean
+}
+
+export interface Daily {
+  dates: string[]
+  status: ('ok' | 'partial' | 'missing')[]
+  tv: ((string | null)[] | null)[]
+  film: ((string | null)[] | null)[]
+}
+
+export interface GlobalRef {
+  lang: 'en' | 'non_en'
+  rank: number
+  views: number | null
+}
+
+export interface WeeklyItem {
+  rank: number
+  id: string | null
+  en: string
+  season: number | null
+  weeks: number | null
+  global: GlobalRef | null
+  countries: number | null
+  ranks: Record<string, number>
+}
+
+export interface WeeklyWeek {
+  week: string
+  start: string
+  tv: WeeklyItem[]
+  film: WeeklyItem[]
+}
+
+export interface GlobalItem {
+  lang: 'en' | 'non_en'
+  rank: number
+  id: string | null
+  en: string
+  season: number | null
+  views: number | null
+  hours: number | null
+  runtime: number | null
+  weeks: number | null
+  tw_rank: number | null
+  countries: number | null
+  ranks: Record<string, number>
+}
+
+export interface GlobalWeek {
+  week: string
+  start: string
+  tv: GlobalItem[]
+  film: GlobalItem[]
+}
+
+export type Change = number | 'new' | null
+
+export interface TodayRow {
+  rank: number
+  id: string
+  change: Change
+  prev: number | null
+  streak: number
+  days: number
+  returning: boolean
+}
+
+export interface TodayCat {
+  top: TodayRow[]
+  highlights: { new_top3: string[]; returning: string[]; biggest_jump: string | null; longest_streak: string | null }
+  week_to_date: { id: string; score: number }[]
+}
+
+export type TitleBasic = Pick<Title, 'zh' | 'en' | 'type' | 'season' | 'origin' | 'group' | 'form' | 'genres' | 'original' | 'poster' | 'first_seen'>
+
+export interface Today {
+  date: string
+  status: string
+  week_start: string
+  tv: TodayCat
+  film: TodayCat
+  titles: Record<string, TitleBasic>
+}
+
+export interface Series3 {
+  slots: number[]
+  score: number[]
+  titles: number[]
+}
+
+export type TrendDim = 'group' | 'origin' | 'form' | 'genres' | 'themes' | 'original' | 'age'
+export const TREND_DIMS: TrendDim[] = ['group', 'origin', 'form', 'genres', 'themes', 'original', 'age']
+
+export interface TrendCat extends Series3 {
+  top: string[][]
+  dims: Record<TrendDim, Record<string, Series3>>
+}
+
+export interface TrendLevel {
+  keys: string[]
+  days: number[]
+  tv: TrendCat
+  film: TrendCat
+}
+
+export interface Trends {
+  month: TrendLevel
+  year: TrendLevel
+  age_buckets: string[]
+}
+
+export interface Meta {
+  generated_at: string
+  first: string
+  through: string
+  weekly_through: string
+  neighbors: string[]
+  counts: Record<Cat, number>
+  missing: string[]
+  partial: string[]
+  coverage: Record<Cat, number>
+  boxoffice?: { source: string; through: string; matched: number }
+  vocab: {
+    form: string[]
+    genres: string[]
+    themes: { group: string; themes: string[] }[]
+    origins: string[]
+    providers_tw: string[]
+  }
+}
+
+// 台灣院線週報（boxoffice_weekly.json，全國電影票房統計資訊網每週票房公告）
+export interface BoxEntry {
+  rank: number
+  name: string
+  country: string           // 全國票房網登記的國別（中華民國＝國片）
+  group: string             // 產地類型代號（TW、US、JP、KR、CN＝華語、other）
+  release: string
+  amount: number            // 當週金額（新台幣）
+  cum_amount: number        // 到這週為止的累計（官方累計，含事後補報）
+  theaters: number | null   // 上映院數；補回的上映當週沒有，為 null
+  week_no: number | null    // 上映第幾週（依日曆，上映日所在的週＝1）
+  derived: boolean          // 這週是由累計相減補回的上映當週
+}
+
+export interface BoxWeek {
+  week_start: string
+  week_end: string
+  total: number
+  films: number
+  top: BoxEntry[]
+}
+
+export interface BoxPeriods {
+  keys: string[]
+  total: number[]
+  weeks: number[]           // 有資料的週數
+  missing: number[]         // 缺的週數
+  by_group: Record<string, number[]>
+}
+
+export interface BoxOffice {
+  source: string
+  first_week: string
+  through: { week_start: string; week_end: string }
+  missing_weeks: string[]
+  groups: string[]
+  weeks: BoxWeek[]          // 新到舊
+  year: BoxPeriods
+  month: BoxPeriods
+}
+
+/** theatrical.json：「院線到串流」頁（格式見 web/README.md） */
+export interface WindowStats { n: number; median: number | null; counts: number[] }
+export interface Theatrical {
+  source: string
+  through: string
+  chart_start: string
+  films: number
+  timed: number
+  bands: { label: string; min: number; max: number | null; n: number; median_days: number | null; median_best: number | null
+           top3: number; no1: number; window_n: number; median_window: number | null }[]
+  window: { buckets: string[]; all: WindowStats; by_group: Record<string, WindowStats>; by_year: Record<string, WindowStats> }
+}
+
+/** 作品成績單指標（title_metrics.py）；只有上過日榜的作品才有 */
+export interface TitleMetrics {
+  no1_days: number
+  no1_streak: number
+  no1_streak_start: string | null
+  days_to_no1: number | null
+  runs: number
+  comeback: { start: string; best: number; days: number; score: number } | null
+  pct: number | null
+  similar: string[]
+}
+
+export interface RecordItem { id: string; value: number; start: string | null; year: string | null; group: string; days?: number }
+export type RecordBoard = 'longest_no1' | 'fastest_no1' | 'comeback' | 'longest_streak'
+export type Records = Record<Cat, Record<RecordBoard, RecordItem[]>>
+
+/** 生命週期（title_metrics.lifecycle）：首次上榜後第 1–45 天的名次中位數與 25%／75%；11＝榜外；樣本不足為 null */
+export interface LifeBand { n: number; median: (number | null)[]; p25: (number | null)[]; p75: (number | null)[] }
+export interface Lifecycle { days: number; off_chart: number; min: number; tv: Record<string, LifeBand>; film: Record<string, LifeBand> }
+
+/** 台劇出海（build_web_data.build_overseas）：台灣產地作品在各國週榜與全球週榜的表現；countries＝同一週進了幾國前十（含台灣） */
+export interface OverseasTitle {
+  type: Cat; en: string; id: string | null; weeks: number; first: string; year: string
+  max_countries: number; best: Record<string, number>; global: { lang: string; rank: number; week: string } | null; tw_best: number | null
+}
+export interface Overseas { through: string | null; first_week: string | null; neighbors: string[]; titles: OverseasTitle[]; by_year: Record<string, { titles: number; title_weeks: number }> }

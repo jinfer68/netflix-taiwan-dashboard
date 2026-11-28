@@ -1,0 +1,65 @@
+{
+  "_說明": "粉絲專頁圖卡（scripts/render_*.py、analysis_*.py）與新版儀表板（web/）共用的設計規格，唯一來源。改這裡兩邊一起變。決定紀錄見 docs/design.md。",
+  "name": "影視追劇研究所",
+  "font": {
+    "_說明": "兩邊都只用 jf open 粉圓（只有一種字重，不做假粗體；層級靠字級與深淺）。圖卡由 card_fonts.py 下載，網頁由 Google Fonts 載入。",
+    "family": "Huninn",
+    "card_key": "huninn",
+    "web_css": "https://fonts.googleapis.com/css2?family=Huninn&display=swap"
+  },
+  "colors": {
+    "paper": "#fcfcfb",
+    "paper_raised": "#f3efe9",
+    "white": "#ffffff",
+    "ink": "#1a1a18",
+    "ink2": "#55544f",
+    "muted": "#8a8984",
+    "rule": "#e3e1dc",
+    "rule_strong": "#c9c7c0",
+    "accent": "#c8372d",
+    "accent_soft": "#e7a39c",
+    "accent_tint": "#f8e3e0",
+    "on_accent_muted": "#f6d5d1"
+  },
+  "golden_horse": {
+    "gold": "#c6a76b", "ivory": "#eee8da", "muted": "#bfb6a3",
+    "background_base": [19, 19, 15], "background_light": [48, 35, 18]
+  },
+  "groups": {
+    "_說明": "產地類型：上色與分組的唯一依據。順序固定（圖例、堆疊都照這個順序）；顏色跟著類型走，篩選後不換色。節目先看實境、動畫，再看產地；電影只看產地。細類型（犯罪、愛情…）只當文字篩選，不配固定色。 2026-11-11：依使用者要求加入法國等國家類別，先不給顏色（沿用「其他」灰）；分析類腳本（analysis_origin_shift 等）仍用粗分組（新國家併回「其他」），不影響既有數字。",
+    "order": ["KR", "US", "CN", "anime", "JP", "TW", "reality", "GB", "FR", "ES", "DE", "IT", "TH", "IN", "CA", "PL", "PH", "DK", "BR", "TR", "SE", "MX", "ZA", "ID", "AU", "AR", "NO", "SG", "other"],
+    "color": {
+      "KR": "#b3302b", "US": "#3568b0", "CN": "#b07d10", "anime": "#7b5cb8", "JP": "#c4527e", "TW": "#1f6f3f",
+      "reality": "#c67612", "GB": "#0d9488", "FR": "#9a9a94", "ES": "#9a9a94", "DE": "#9a9a94", "IT": "#9a9a94",
+      "TH": "#9a9a94", "IN": "#9a9a94", "CA": "#9a9a94", "PL": "#9a9a94", "PH": "#9a9a94", "DK": "#9a9a94",
+      "BR": "#9a9a94", "TR": "#9a9a94", "SE": "#9a9a94", "MX": "#9a9a94", "ZA": "#9a9a94", "ID": "#9a9a94",
+      "AU": "#9a9a94", "AR": "#9a9a94", "NO": "#9a9a94", "SG": "#9a9a94", "other": "#9a9a94"
+    },
+    "label": {
+      "tv": {
+        "KR": "韓劇", "US": "美劇", "CN": "陸劇", "anime": "動畫", "JP": "日劇", "TW": "台劇", "reality": "實境", "GB": "英劇",
+        "FR": "法劇", "ES": "西班牙劇", "DE": "德劇", "IT": "義大利劇", "TH": "泰劇", "IN": "印度劇", "CA": "加拿大劇", "PL": "波蘭劇",
+        "PH": "菲律賓劇", "DK": "丹麥劇", "BR": "巴西劇", "TR": "土耳其劇", "SE": "瑞典劇", "MX": "墨西哥劇", "ZA": "南非劇", "ID": "印尼劇",
+        "AU": "澳洲劇", "AR": "阿根廷劇", "NO": "挪威劇", "SG": "新加坡劇", "other": "其他"
+      },
+      "film": {
+        "KR": "韓國", "US": "美國", "CN": "華語", "JP": "日本", "TW": "台灣", "GB": "英國", "FR": "法國", "ES": "西班牙", "DE": "德國",
+        "IT": "義大利", "TH": "泰國", "IN": "印度", "CA": "加拿大", "PL": "波蘭", "PH": "菲律賓", "DK": "丹麥", "BR": "巴西", "TR": "土耳其",
+        "SE": "瑞典", "MX": "墨西哥", "ZA": "南非", "ID": "印尼", "AU": "澳洲", "AR": "阿根廷", "NO": "挪威", "SG": "新加坡",
+        "other": "其他"
+      }
+    },
+    "film_alias": {"HK": "CN", "MO": "CN"},
+    "reality_forms": ["實境", "綜藝"],
+    "other_forms": ["紀實", "直播", "音樂"]
+  },
+  "series": ["#3568b0", "#b07d10", "#7b5cb8", "#1f6f3f", "#c67612", "#0d9488", "#c4527e", "#9a9a94"],
+  "labels": {
+    "cat": {"tv": "節目", "film": "電影"},
+    "change": {"new": "新進榜", "return": "回榜", "same": "—", "up": "▲{n}", "down": "▼{n}"}
+  },
+  "numbers": {
+    "_說明": "觀看數：一億以上「5.1 億」，一萬以上「1640 萬」（萬前最多四位，不加逗號），其餘加千分位。名次寫「第 3 名」，百分比整數「35%」。",
+    "yi_digits": 1
+  }
+}

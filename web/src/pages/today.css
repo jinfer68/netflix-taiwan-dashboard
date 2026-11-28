@@ -1,0 +1,14 @@
+/* 今日頁「數據條」版面（2026-11-28 使用者選定）：先看各產地占幾席，再逐列看連續在榜天數。
+   顏色一律來自 config/design.json（產地色由 groupColor 給、其餘用 CSS 變數），這裡不寫色碼。 */
+.today-board { min-width: 0; }
+.today-board h2 { margin-top: 8px; }
+.today-table-wrap { overflow-x: auto; }
+.today-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.today-table th { text-align: left; font-weight: 400; color: var(--muted); font-size: 12px; padding: 0 6px 6px; border-bottom: 1px solid var(--rule-strong); white-space: nowrap; }
+.today-table td { padding: 7px 6px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.today-table .rank { width: 2em; font-size: 18px; color: var(--ink2); }
+.today-table tr:first-child .rank { color: var(--accent); }
+.today-table .title { min-width: 9em; }
+.today-table .title .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.today-table .change { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.today-table .change.up, .today-table .change.new { color: var(--accent); }
