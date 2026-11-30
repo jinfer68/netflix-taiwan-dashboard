@@ -3,7 +3,7 @@
 import { useData } from '../data/load'
 import type { BoxPeriods } from '../data/types'
 import { groupColor, groupLabel } from '../data/design'
-import { PageHead, Select, Status } from '../components/ui'
+import { PageHead, Select, Status, Tabs } from '../components/ui'
 import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
 import { useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
@@ -44,7 +44,8 @@ export default function BoxOfficeWeekly() {
         <Select label="週次" value={week.week_start} onChange={setWeek}
           options={box.weeks.map(w => ({ value: w.week_start, label: `${w.week_start} – ${md(w.week_end)}` }))} />
       </PageHead>
-
+      <Tabs tabs={[
+        { key: 'week', label: '本週 Top 10', content: <>
       <h2>{week.week_start} – {md(week.week_end)} 票房 Top 10</h2>
       <p className="muted small">這週全國 {week.films} 部片上映，合計 NT$ {money(week.total)}。</p>
       <div className="scroll-x">
@@ -71,7 +72,8 @@ export default function BoxOfficeWeekly() {
       {week.top.some(e => e.derived) && (
         <p className="muted small">＊ 上映當週：週表漏登週間上映的片，這週金額由下一週的官方累計減去當週金額補回，沒有上映院數。</p>
       )}
-
+        </> },
+        { key: 'share', label: '各國占比走勢', content: <>
       <div className="chart-head">
         <h2>各國電影票房占比（{level === 'month' ? '每月' : '每年'}）</h2>
         <div className="controls">
@@ -87,8 +89,8 @@ export default function BoxOfficeWeekly() {
         {incomplete.length > 0 && <>灰底、標 * 的{level === 'month' ? '月' : '年'}有缺週，占比只用有資料的週算：{incomplete.map(p => `${p.k}（缺 ${p.n} 週）`).join('、')}。</>}
         缺的週（週一日期）：{box.missing_weeks.join('、')}。
       </p>
-
-      <h2>逐年數字</h2>
+        </> },
+        { key: 'years', label: '逐年數字', content: <>
       <div className="scroll-x">
         <table className="trend">
           <thead>
@@ -114,7 +116,8 @@ export default function BoxOfficeWeekly() {
       <p className="muted small">
         「某年票房」＝那年各週的週票房加總（週依週一的日期歸年、歸月），會略低於官方年度公告：累計含事後補報，週表不回補。
       </p>
-
+        </> },
+      ]} />
       <p className="source small">
         資料來源：{box.source}（{box.first_week} 起，資料到 {box.through.week_end}）。每週一補一週。
       </p>

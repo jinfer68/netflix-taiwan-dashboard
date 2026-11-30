@@ -3,7 +3,7 @@ import { useData } from '../data/load'
 import { originName, titleName } from '../data/select'
 import { fmtViews, groupColor } from '../data/design'
 import { LengthBar, ShareBar } from '../components/ShareBar'
-import { CatToggle, GroupTag, PageHead, Select, Status, TitleLink, useCat } from '../components/ui'
+import { CatToggle, GroupTag, PageHead, Select, Status, Tabs, TitleLink, useCat } from '../components/ui'
 import { useQueryParam } from '../router'
 
 export default function Week() {
@@ -24,16 +24,15 @@ export default function Week() {
   const maxWeeks = Math.max(1, ...tw[cat].map(e => e.weeks ?? 0))
   return (
     <>
-      <PageHead title={`上週對照 ${tw.start} – ${tw.week}`}
+      <PageHead title={`週榜對照 ${tw.start} – ${tw.week}`}
         note="Netflix 官方週榜每週二公布前一週（週一到週日）；全球與各國只有週榜。">
         <CatToggle />
         <Select label="週次" value={tw.week} onChange={setWeek}
           options={[...weekly].reverse().map(w => ({ value: w.week, label: `${w.start} – ${w.week}` }))} />
       </PageHead>
-
       <ShareBar title={`台灣週榜各產地占幾席（共 ${tw[cat].length} 席）`} counts={counts} cat={cat} />
-      <h2>台灣週榜</h2>
-      <div className="scroll-x">
+      <Tabs tabs={[
+        { key: 'tw', label: '台灣週榜', content: <div className="scroll-x">
         <table>
           <thead>
             <tr><th>名次</th><th>作品</th><th>累計週數</th><th>全球榜</th><th>進前十國家數</th>
@@ -52,10 +51,8 @@ export default function Week() {
             ))}
           </tbody>
         </table>
-      </div>
-
-      <h2>全球熱門、台灣沒上榜</h2>
-      {notInTw.length === 0 ? <p className="muted">這週全球榜上的作品台灣都有上榜。</p> : (
+      </div> },
+        { key: 'global', label: '全球熱門、台灣沒上榜', content: notInTw.length === 0 ? <p className="muted">這週全球榜上的作品台灣都有上榜。</p> : (
         <div className="scroll-x"><table>
           <thead><tr><th>全球榜</th><th>作品</th><th>觀看數</th><th>進前十國家數</th></tr></thead>
           <tbody>
@@ -69,7 +66,8 @@ export default function Week() {
             ))}
           </tbody>
         </table></div>
-      )}
+      ) },
+      ]} />
     </>
   )
 }

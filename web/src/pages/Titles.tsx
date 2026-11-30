@@ -1,28 +1,32 @@
-// 作品資料庫：全部作品可篩選、排序、下載
+// 作品資料庫：全部作品可篩選、排序、下載；選了期間（?period=）就變成那段期間的排行（積分、天數、最佳名次都只算期間內）
 import { useMemo } from 'react'
 import { useData } from '../data/load'
-import type { Title } from '../data/types'
+import type { Stats, Title } from '../data/types'
+import { periodStats, resolvePeriod } from '../data/period'
+import { PeriodPicker, usePeriodParam } from '../components/Period'
 import { originName, titleName } from '../data/select'
 import { CatToggle, GroupTag, PageHead, Select, Status, TitleLink, useCat } from '../components/ui'
 import { LengthBar } from '../components/ShareBar'
 import { groupColor } from '../data/design'
 import { useQueryParam } from '../router'
 
-const PAGE = 50
-const SORTS: Record<string, { label: string; key: (t: Title) => number | string }> = {
-  score: { label: '累計積分', key: t => -t.stats.score },
-  days: { label: '在榜天數', key: t => -t.stats.days },
-  best: { label: '最佳名次', key: t => t.stats.best ?? 99 },
-  first: { label: '首次上榜（新到舊）', key: t => -(Date.parse(t.first_seen ?? '1900-01-01')) },
-  vote: { label: 'TMDB 評分', key: t => -((t.vote?.count ?? 0) >= 20 ? t.vote!.avg : 0) },
+const PAGE = 15   // 一頁一眼看完（2026-11-30）
+type Row = { t: Title; s: Pick<Stats, 'score' | 'days' | 'best' | 'streak'> }
+const SORTS: Record<string, { label: string; key: (r: Row) => number | string }> = {
+  score: { label: '積分', key: r => -r.s.score },
+  days: { label: '在榜天數', key: r => -r.s.days },
+  best: { label: '最佳名次', key: r => r.s.best ?? 99 },
+  streak: { label: '最長連續在榜', key: r => -r.s.streak },
+  first: { label: '首次上榜（新到舊）', key: r => -(Date.parse(r.t.first_seen ?? '1900-01-01')) },
+  vote: { label: 'TMDB 評分', key: r => -((r.t.vote?.count ?? 0) >= 20 ? r.t.vote!.avg : 0) },
 }
 
-function toCsv(rows: Title[]): string {
-  const head = ['id', 'type', 'zh', 'en', 'season', 'origin', 'form', 'genres', 'themes', 'original', 'first_seen',
-    'score', 'days', 'best', 'weeks']
+function toCsv(rows: Row[], from: string, to: string): string {
+  const head = ['rank', 'id', 'type', 'zh', 'en', 'season', 'origin', 'form', 'genres', 'themes', 'original', 'first_seen',
+    'score', 'days', 'best', 'longest_streak', 'weeks', 'period_from', 'period_to']
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  return [head.join(','), ...rows.map(t => [t.id, t.type, t.zh, t.en, t.season, t.origin, t.form.join('/'), t.genres.join('/'),
-    t.themes.join('/'), t.original, t.first_seen, t.stats.score, t.stats.days, t.stats.best, t.stats.weeks].map(esc).join(','))].join('\n')
+  return [head.join(','), ...rows.map(({ t, s }, k) => [k + 1, t.id, t.type, t.zh, t.en, t.season, t.origin, t.form.join('/'), t.genres.join('/'),
+    t.themes.join('/'), t.original, t.first_seen, s.score, s.days, s.best, s.streak, t.stats.weeks, from, to].map(esc).join(','))].join('\n')
 }
 
 export default function Titles() {
@@ -34,33 +38,42 @@ export default function Titles() {
   const [year, setYear] = useQueryParam('year', '')
   const [sort, setSort] = useQueryParam('sort', 'score')
   const [page, setPage] = useQueryParam('page', '1')
-  const { data, error } = useData('titles', 'meta')
+  const [periodRaw, setPeriod] = usePeriodParam('all')
+  const { data, error } = useData('titles', 'meta', 'daily')
+  const period = useMemo(() => (data ? resolvePeriod(data.daily, periodRaw) : null), [data, periodRaw])
   const rows = useMemo(() => {
-    if (!data) return []
+    if (!data || !period) return []
     const needle = q.trim().toLowerCase()
     const s = SORTS[sort] ?? SORTS.score
+    const ps = period.unit === 'all' ? null : periodStats(data.daily, cat, period.idx)
     return data.titles
-      .filter(t => t.type === cat
+      .filter(t => t.type === cat && (!ps || ps.has(t.id))
         && (!needle || [t.zh, t.en, ...t.aliases, ...(t.cast ?? [])].some(x => x?.toLowerCase().includes(needle)))
         && (!origin || t.origin === origin) && (!genre || t.genres.includes(genre)) && (!theme || t.themes.includes(theme))
         && (!year || (t.stats.first ?? t.first_seen ?? '').startsWith(year)))
-      .sort((a, b) => { const x = s.key(a), y = s.key(b); return x < y ? -1 : x > y ? 1 : 0 })
-  }, [data, cat, q, origin, genre, theme, year, sort])
-  if (!data) return <Status error={error} />
+      .map((t): Row => ({ t, s: ps ? ps.get(t.id)! : t.stats }))
+      .sort((a, b) => { const x = s.key(a), y = s.key(b); return x < y ? -1 : x > y ? 1 : b.s.score - a.s.score })
+  }, [data, period, cat, q, origin, genre, theme, year, sort])
+  if (!data || !period) return <Status error={error} />
+  const inPeriod = period.unit !== 'all'
+  const pickPeriod = (v: string) => { setPeriod(v); setPage('1') }
   const pages = Math.max(1, Math.ceil(rows.length / PAGE))
   const p = Math.min(pages, Math.max(1, Number(page) || 1))     // 篩選後頁數變少時不會停在空白頁
   const shown = rows.slice((p - 1) * PAGE, p * PAGE)
-  const maxDays = Math.max(1, ...shown.map(t => t.stats.days))     // 同一頁用同一把尺
+  const maxDays = Math.max(1, ...shown.map(r => r.s.days))     // 同一頁用同一把尺
   const years = [...new Set(data.titles.map(t => (t.stats.first ?? '').slice(0, 4)).filter(Boolean))].sort().reverse()
   const download = () => {
-    const url = URL.createObjectURL(new Blob(['﻿' + toCsv(rows)], { type: 'text/csv' }))
-    Object.assign(document.createElement('a'), { href: url, download: `netflix-tw-${cat}.csv` }).click()
+    const url = URL.createObjectURL(new Blob(['﻿' + toCsv(rows, period.from, period.to)], { type: 'text/csv' }))
+    Object.assign(document.createElement('a'), { href: url, download: `netflix-tw-${cat}${inPeriod ? `-${period.from}_${period.to}` : ''}.csv` }).click()
     URL.revokeObjectURL(url)
   }
   return (
     <>
-      <PageHead title="作品資料庫" note={`${rows.length} 部（搜尋片名、英文名、別名、演員）`}>
+      <PageHead title={inPeriod ? `${period.label}排行` : '作品搜尋'}
+        note={inPeriod ? `${period.from} 至 ${period.to}（${period.idx.length} 個有資料的日子）上過日榜的 ${rows.length} 部；積分、天數、最佳名次、最長連續都只算這段期間`
+          : `${rows.length} 部（搜尋片名、英文名、別名、演員）`}>
         <CatToggle />
+        <PeriodPicker daily={data.daily} value={periodRaw} onChange={pickPeriod} label="上榜期間" />
         <label className="select"><span>搜尋</span><input value={q} onChange={e => { setQ(e.target.value) }} placeholder="片名或演員" /></label>
         <Select label="產地" value={origin} onChange={setOrigin} options={[{ value: '', label: '全部' }, ...data.meta.vocab.origins.map(o => ({ value: o, label: originName(o) }))]} />
         <Select label="細類型" value={genre} onChange={setGenre} options={[{ value: '', label: '全部' }, ...data.meta.vocab.genres.map(g => ({ value: g, label: g }))]} />
@@ -71,15 +84,16 @@ export default function Titles() {
       </PageHead>
       <div className="scroll-x">
         <table>
-          <thead><tr><th>作品</th><th>產地</th><th>細類型</th><th>首次上榜</th><th>積分</th><th>在榜天數</th><th>最佳</th><th>週榜週數</th></tr></thead>
+          <thead><tr><th>#</th><th>作品</th><th>產地</th><th>細類型</th><th>首次上榜</th><th>{inPeriod ? '期間積分' : '積分'}</th><th>{inPeriod ? '期間在榜' : '在榜天數'}</th><th>最佳</th><th>最長連續</th>{!inPeriod && <th>週榜週數</th>}</tr></thead>
           <tbody>
-            {shown.map(t => (
+            {shown.map(({ t, s }, k) => (
               <tr key={t.id}>
+                <td className="muted">{(p - 1) * PAGE + k + 1}</td>
                 <td className="name"><TitleLink id={t.id} name={titleName(t)} cat={cat} />{t.original ? <span className="tag">N</span> : null}</td>
                 <td><GroupTag group={t.group} cat={cat} /> <span className="muted small">{t.group === t.origin ? '' : originName(t.origin)}</span></td>
                 <td className="muted">{t.genres.join('、')}</td>
                 <td>{t.stats.first ?? (t.first_seen ? t.first_seen : '只在週榜')}</td>
-                <td>{t.stats.score}</td><td><LengthBar value={t.stats.days} max={maxDays} color={groupColor(t.group)} unit="天" /></td><td>{t.stats.best ?? '—'}</td><td>{t.stats.weeks ?? '—'}</td>
+                <td>{s.score}</td><td><LengthBar value={s.days} max={maxDays} color={groupColor(t.group)} unit="天" /></td><td>{s.best ?? '—'}</td><td>{s.streak ? `${s.streak} 天` : '—'}</td>{!inPeriod && <td>{t.stats.weeks ?? '—'}</td>}
               </tr>
             ))}
           </tbody>

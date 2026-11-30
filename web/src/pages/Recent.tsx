@@ -1,27 +1,31 @@
-// 最近 30 天：前 8 名走勢、每日名額佔比（產地類型／產地／細類型／新作老作／原創）、名次矩陣
+// 近期走勢（預設最近 30 天，可改任意期間 ?period=）：前 8 名走勢、每日名額佔比（產地類型／產地／細類型／新作老作／原創）、名次矩陣
 import { useMemo } from 'react'
 import { useData } from '../data/load'
-import { lastDays, originName, pct, titleName } from '../data/select'
+import { originName, pct, titleName } from '../data/select'
+import { resolvePeriod } from '../data/period'
+import { PeriodPicker, usePeriodParam } from '../components/Period'
 import { byGroupOrder, groupColor, groupLabel } from '../data/design'
 import { dailyShares, SHARE_DIM_LABEL, topTrajectories } from '../data/calc'
 import type { ShareDim } from '../data/calc'
-import { CatToggle, PageHead, Select, Status, TitleLink, useCat } from '../components/ui'
+import { CatToggle, Limit, PageHead, Select, Status, Tabs, TitleLink, useCat } from '../components/ui'
 import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
 import { useQueryParam } from '../router'
 import { ShareBar } from '../components/ShareBar'
 
-const N = 30
+const MATRIX_DAYS = 62   // 名次矩陣最多列幾天（期間更長時只列最後這幾天）
 
 export default function Recent() {
   const [cat] = useCat()
   const [dimRaw, setDim] = useQueryParam('share', 'group')
   const dim: ShareDim = dimRaw in SHARE_DIM_LABEL ? (dimRaw as ShareDim) : 'group'
+  const [periodRaw, setPeriod] = usePeriodParam('last30')
   const { data, error } = useData('daily', 'titles')
   const view = useMemo(() => {
     if (!data) return null
     const { daily, titles } = data
     const byId = new Map(titles.map(t => [t.id, t]))
-    const idx = lastDays(daily, N)
+    const period = resolvePeriod(daily, periodRaw)
+    const idx = period.idx
     const agg = new Map<string, { score: number; days: number; best: number }>()
     const origin = new Map<string, number>()
     const group: Record<string, number> = {}
@@ -42,14 +46,15 @@ export default function Recent() {
     const rows = [...agg.entries()].sort((a, b) => b[1].score - a[1].score)
     const top = topTrajectories(daily, cat, idx, 8)
     const shares = dailyShares(daily, byId, cat, idx, dim, dim === 'group' ? 9 : 6)
-    return { idx, rows, byId, group, origin: [...origin.entries()].sort((a, b) => b[1] - a[1]), slots, top, shares }
-  }, [data, cat, dim])
+    return { period, idx, rows, byId, group, origin: [...origin.entries()].sort((a, b) => b[1] - a[1]), slots, top, shares }
+  }, [data, cat, dim, periodRaw])
   if (!data || !view) return <Status error={error} />
   const { daily } = data
   return (
     <>
-      <PageHead title="最近 30 天" note={`${daily.dates[view.idx[0]]} 至 ${daily.dates[view.idx[view.idx.length - 1]]}，共 ${view.idx.length} 個有資料的日子`}>
+      <PageHead title={view.period.label} note={view.idx.length ? `${view.period.from} 至 ${view.period.to}，共 ${view.idx.length} 個有資料的日子` : '這段期間沒有資料'}>
         <CatToggle />
+        <PeriodPicker daily={daily} value={periodRaw} onChange={setPeriod} allowAll={false} />
       </PageHead>
       <ShareBar title={`這 ${view.idx.length} 天 ${view.slots} 個名額，各產地占幾成`} counts={view.group} cat={cat} unit="個名額" />
       {(() => {
@@ -58,46 +63,24 @@ export default function Recent() {
         const shareLabel = (g: string) => (dim === 'group' ? groupLabel(g, cat) : dim === 'origin' ? originName(g) : g)
         const groups = dim === 'group' ? [...view.shares.groups].sort(byGroupOrder) : view.shares.groups
         const shareLines = groups.map(g => ({ key: g, label: shareLabel(g), color: dim === 'group' ? groupColor(g) : undefined, values: view.shares.shares[g] }))
-        return (
-          <>
-            <div className="chart-head">
-              <h2>積分前 8 名的名次走勢</h2>
-              <DownloadCsv name={`最近30天-${cat}-前8名走勢`} header={['日期', ...topLines.map(l => l.label)]}
-                rows={linesToRows(view.idx.map(i => daily.dates[i]), topLines, 0)} />
-            </div>
-            <LineChart label="最近 30 天積分前 8 名的每日名次" x={x} invert min={1} max={10} ticks={[1, 3, 5, 7, 10]}
-              fmt={v => `第 ${v}`} lines={topLines} height={260} />
-            <div className="chart-head">
-              <h2>每日名額佔比：{SHARE_DIM_LABEL[dim]}</h2>
-              <div className="controls">
-                <Select label="分組" value={dim} onChange={setDim}
-                  options={(Object.keys(SHARE_DIM_LABEL) as ShareDim[]).map(k => ({ value: k, label: SHARE_DIM_LABEL[k] }))} />
-                <DownloadCsv name={`最近30天-${cat}-${SHARE_DIM_LABEL[dim]}佔比`} header={['日期', ...shareLines.map(l => l.label)]}
-                  rows={linesToRows(view.idx.map(i => daily.dates[i]), shareLines)} />
-              </div>
-            </div>
-            <LineChart label={`每日名額佔比（${SHARE_DIM_LABEL[dim]}）`} x={x} min={0} max={1} ticks={[0, 0.25, 0.5, 0.75, 1]}
-              fmt={pctFmt} lines={shareLines} />
-            <p className="muted small">每天 10 個名額中各組佔幾成。{dim === 'age' ? '新作＝首播或首映在一年內；沒有首播日的作品算「未知」。' : ''}{dim === 'genre' ? '以 TMDB 細類型的第一個為主要類型。' : ''}</p>
-          </>
-        )
-      })()}
-      <p>產地佔名額：{view.origin.map(([o, n]) => `${originName(o)} ${pct(n, view.slots)}`).join('・')}</p>
-      <h2>名次矩陣</h2>
+        const mIdx = view.idx.slice(-MATRIX_DAYS)
+        const matrix = (<>
+          {mIdx.length < view.idx.length && <p className="muted small">期間超過 {MATRIX_DAYS} 天，矩陣只列最後 {MATRIX_DAYS} 天（{daily.dates[mIdx[0]]} 起）；積分、天數、最佳名次仍算整段期間。</p>}
+          <Limit n={15} items={view.rows}>{rows => (
       <div className="scroll-x">
         <table className="matrix">
           <thead>
             <tr>
               <th>作品</th><th>積分</th><th>天數</th><th>最佳</th>
-              {view.idx.map(i => <th key={i} className="day">{daily.dates[i].slice(5)}</th>)}
+              {mIdx.map(i => <th key={i} className="day">{daily.dates[i].slice(5)}</th>)}
             </tr>
           </thead>
           <tbody>
-            {view.rows.map(([id, a]) => (
+            {rows.map(([id, a]) => (
               <tr key={id}>
                 <td className="name"><TitleLink id={id} name={titleName(view.byId.get(id))} cat={cat} /></td>
                 <td>{a.score}</td><td>{a.days}</td><td>{a.best}</td>
-                {view.idx.map(i => {
+                {mIdx.map(i => {
                   const pos = (daily[cat][i] ?? []).indexOf(id)
                   return <td key={i} className={pos >= 0 ? `cell r${pos + 1}` : 'cell'}>{pos >= 0 ? pos + 1 : ''}</td>
                 })}
@@ -106,6 +89,38 @@ export default function Recent() {
           </tbody>
         </table>
       </div>
+          )}</Limit>
+        </>)
+        return (
+          <Tabs tabs={[
+            { key: 'top', label: '前 8 名走勢', content: <>
+            <div className="chart-head">
+              <h2>積分前 8 名的名次走勢</h2>
+              <DownloadCsv name={`${view.period.label}-${cat}-前8名走勢`} header={['日期', ...topLines.map(l => l.label)]}
+                rows={linesToRows(view.idx.map(i => daily.dates[i]), topLines, 0)} />
+            </div>
+            <LineChart label={`${view.period.label}積分前 8 名的每日名次`} x={x} invert min={1} max={10} ticks={[1, 3, 5, 7, 10]}
+              fmt={v => `第 ${v}`} lines={topLines} height={260} />
+            </> },
+            { key: 'share', label: '名額佔比', content: <>
+            <div className="chart-head">
+              <h2>每日名額佔比：{SHARE_DIM_LABEL[dim]}</h2>
+              <div className="controls">
+                <Select label="分組" value={dim} onChange={setDim}
+                  options={(Object.keys(SHARE_DIM_LABEL) as ShareDim[]).map(k => ({ value: k, label: SHARE_DIM_LABEL[k] }))} />
+                <DownloadCsv name={`${view.period.label}-${cat}-${SHARE_DIM_LABEL[dim]}佔比`} header={['日期', ...shareLines.map(l => l.label)]}
+                  rows={linesToRows(view.idx.map(i => daily.dates[i]), shareLines)} />
+              </div>
+            </div>
+            <LineChart label={`每日名額佔比（${SHARE_DIM_LABEL[dim]}）`} x={x} min={0} max={1} ticks={[0, 0.25, 0.5, 0.75, 1]}
+              fmt={pctFmt} lines={shareLines} />
+            <p className="muted small">每天 10 個名額中各組佔幾成。{dim === 'age' ? '新作＝首播或首映在一年內；沒有首播日的作品算「未知」。' : ''}{dim === 'genre' ? '以 TMDB 細類型的第一個為主要類型。' : ''}
+              產地佔名額：{view.origin.map(([o, n]) => `${originName(o)} ${pct(n, view.slots)}`).join('・')}</p>
+            </> },
+            { key: 'matrix', label: '名次矩陣', content: matrix },
+          ]} />
+        )
+      })()}
     </>
   )
 }

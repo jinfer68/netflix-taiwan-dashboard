@@ -6,7 +6,7 @@ import { fmtMoney, titleName } from '../data/select'
 import { byGroupOrder, groupColor, groupLabel } from '../data/design'
 import type { WindowStats } from '../data/types'
 import { DownloadCsv, ScatterChart } from '../components/charts'
-import { PageHead, Status, TitleLink } from '../components/ui'
+import { PageHead, Status, Tabs, TitleLink } from '../components/ui'
 import { href } from '../router'
 
 /** 窗口級距的顏色：先上 Netflix 用第二系列色，其餘同一色由淺到深（越深＝隔越久） */
@@ -56,8 +56,8 @@ export default function Theatrical() {
     <>
       <PageHead title="院線到串流"
         note={`在台灣院線上映過、也進過 Netflix 台灣每日 Top 10 的電影，共 ${th.films} 部。票房：全國電影票房統計資訊網（累計，資料到 ${th.through}）。`} />
-
-      <h2>票房高低 × Netflix 台灣榜表現</h2>
+      <Tabs tabs={[
+        { key: 'bands', label: '票房高低 × 上榜表現', content: <>
       <p className="muted small">院線賣得好的片，上了 Netflix 也比較能撐嗎？樣本只有「上過榜的院線片」，沒上榜的不在裡面，所以比的是上榜之後的表現。</p>
       <div className="chart-head">
         <span />
@@ -79,8 +79,9 @@ export default function Theatrical() {
           ))}
         </tbody>
       </table></div>
-      <p className="muted small">「院線到上榜」只算 {th.chart_start} 以後院線上映的片（右上小字是部數），原因見下一節。</p>
-
+      <p className="muted small">「院線到上榜」只算 {th.chart_start} 以後院線上映的片（右上小字是部數），原因見「多久上榜」。</p>
+        </> },
+        { key: 'scatter', label: '散布圖', content: <>
       <ScatterChart label="院線票房與 Netflix 台灣榜在榜天數" xLabel="院線累計票房（對數刻度）" yLabel="在榜天數"
         points={films.map(t => ({
           key: t.id, x: Math.log10(Math.max(t.boxoffice!.amount, 1e5)), y: t.stats.days, color: groupColor(t.group),
@@ -93,7 +94,8 @@ export default function Theatrical() {
         {groups.map(g => <span key={g} className="key"><i style={{ background: groupColor(g), height: 8, width: 8, borderRadius: 4 }} />{groupLabel(g, 'film')}</span>)}
       </p>
       <p className="muted small">每個點是一部電影，滑過看片名、點進作品頁。</p>
-
+        </> },
+        { key: 'window', label: '多久上榜', content: <>
       <h2>院線上映後多久上 Netflix 台灣榜</h2>
       <p className="muted small">
         從院線上映日數到第一次進 Netflix 台灣日榜前十，不是 Netflix 上架日（上架後沒進榜就看不到）。只算 {th.chart_start}（日榜資料第一天）以後院線上映的 {th.timed} 部：
@@ -107,15 +109,17 @@ export default function Theatrical() {
       <WindowTable head="產地類型" buckets={buckets}
         rows={Object.entries(th.window.by_group).map(([g, s]) => [groupLabel(g, 'film'), s])} />
       <p className="muted small">少於 5 部的產地併入「其他」。</p>
+        </> },
+        { key: 'year', label: '依上映年', content: <>
       <h3>依院線上映年</h3>
       <WindowTable head="上映年" buckets={buckets} rows={Object.entries(th.window.by_year).map(([y, s]) => [y, s])} />
+        </> },
+        { key: 'fastest', label: '最快上榜 10 部', content: <>
       <div className="chart-head">
         <span />
         <DownloadCsv name="院線到上榜天數" header={['作品', '產地類型', '院線上映', '第一次上榜', '相隔天數', '院線累計票房']}
           rows={timed.map(t => [titleName(t), groupLabel(t.group, 'film'), t.boxoffice!.release, t.stats.first, t.boxoffice!.days_to_chart, t.boxoffice!.amount])} />
       </div>
-
-      <h3>最快上榜的 10 部</h3>
       <ul className="compact">
         {fastest.map(t => (
           <li key={t.id}>
@@ -125,6 +129,8 @@ export default function Theatrical() {
           </li>
         ))}
       </ul>
+        </> },
+      ]} />
     </>
   )
 }

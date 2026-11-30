@@ -5,7 +5,7 @@ import { fmtViews, groupColor, groupLabel } from '../data/design'
 import { alignedCurves, genrePeerRank, lifeCurve, lifeRanks } from '../data/calc'
 import { href } from '../router'
 import { DownloadCsv, LineChart, linesToRows } from '../components/charts'
-import { GroupTag, PageHead, Status, TitleLink } from '../components/ui'
+import { GroupTag, Limit, PageHead, Status, Tabs, TitleLink } from '../components/ui'
 import '../components/sharebar.css'
 
 export default function TitlePage({ id }: { id: string }) {
@@ -65,13 +65,13 @@ export default function TitlePage({ id }: { id: string }) {
         </div>
       </div>
 
-      {t.metrics && (() => {
+      <Tabs tabs={[
+        { key: 'score', label: '成績單', content: t.metrics && (() => {
         const m = t.metrics
         const byId = new Map(data.titles.map(x => [x.id, x]))
         const sims = m.similar.map(i => byId.get(i)).filter((x): x is NonNullable<typeof x> => !!x)
         return (
           <>
-            <h2>成績單</h2>
             {m.pct != null && (
               <div className="pct-bar" role="img" aria-label={`累計積分贏過 ${m.pct}% 的${groupLabel(t.group, t.type)}`}>
                 <span className="pct-label">累計積分贏過 {m.pct}% 的{groupLabel(t.group, t.type)}</span>
@@ -84,7 +84,7 @@ export default function TitlePage({ id }: { id: string }) {
               <div><dt>檔期</dt><dd>{m.runs} 段{m.comeback ? `；回榜最好第 ${m.comeback.best} 名（${m.comeback.start} 起 ${m.comeback.days} 天）` : ''}</dd></div>
             </dl>
             {sims.length > 0 && (
-              <p><a href={href('/compare', { ids: [t.id, ...sims.map(x => x.id)].join(',') })}>跟成績接近的作品對照 →</a></p>
+              <p><a href={href('/compare', { ids: [t.id, ...sims.map(x => x.id)].join(',') })}>跟成績接近的作品比較 →</a></p>
             )}
             {sims.length > 0 && (
               <p>成績接近：{sims.map((x, i) => <span key={x.id}>{i ? '、' : ''}<TitleLink id={x.id} name={titleName(x)} cat={x.type} /> <span className="muted small">{x.stats.score} 分・{x.stats.days} 天</span></span>)}</p>
@@ -92,11 +92,9 @@ export default function TitlePage({ id }: { id: string }) {
             <p className="muted small">百分位只比同類別、同產地類型、上過日榜的作品（少於 5 部不算）；成績接近＝累計積分與在榜天數都最接近、不同系列的 3 部。</p>
           </>
         )
-      })()}
-
-      {bo && (
+      })() },
+        { key: 'bo', label: '院線成績', content: bo && (
         <>
-          <h2>院線成績</h2>
           <dl className="facts-grid">
             <div><dt>院線上映</dt><dd>{bo.release}</dd></div>
             <div><dt>累計票房</dt><dd>NT$ {fmtMoney(bo.amount)}{bo.incomplete ? '（2016 年上半年登錄不完整，可能偏低）' : ''}</dd></div>
@@ -110,9 +108,8 @@ export default function TitlePage({ id }: { id: string }) {
             資料來源：全國電影票房統計資訊網（累計票房，資料到 {bo.through}）。院線到 Netflix 台灣榜＝院線上映日到第一次進 Netflix 台灣日榜前十，不是 Netflix 上架日。
           </p>
         </>
-      )}
-
-      {life.dates.length > 0 && (
+      ) },
+        { key: 'daily', label: '每日名次', content: life.dates.length > 0 && (
         <>
           <div className="chart-head">
             <h2>每日名次</h2>
@@ -120,12 +117,11 @@ export default function TitlePage({ id }: { id: string }) {
               rows={life.dates.map((d, i) => [d, life.ranks[i] === undefined ? '缺資料' : life.ranks[i] ?? '不在榜'])} />
           </div>
           <LineChart label={`${titleName(t)} 每日名次`} x={life.dates.map(d => d.slice(5))} invert min={1} max={10}
-            ticks={[1, 3, 5, 7, 10]} fmt={v => `第 ${v}`} lines={[{ key: t.id, label: titleName(t), values: life.ranks }]} />
+            ticks={[1, 3, 5, 7, 10]} fmt={v => `第 ${v}`} lines={[{ key: t.id, label: titleName(t), values: life.ranks }]} height={180} />
           <p className="muted small">{life.dates[0]} 至 {life.dates[life.dates.length - 1]}；線斷開＝不在榜或缺資料日。</p>
         </>
-      )}
-
-      {(() => {
+      ) },
+        { key: 'peer', label: '跟同類比', content: (() => {
         const band = data.lifecycle[t.type][t.group ?? 'other']
         if (!band || !t.stats.first || t.stats.first < '2021-04-15') return null
         const own = lifeRanks(data.daily, t, data.lifecycle.days)
@@ -144,13 +140,12 @@ export default function TitlePage({ id }: { id: string }) {
               <DownloadCsv name={`${t.id}-生命週期`} header={['首次上榜後', ...lines.map(l => l.label)]} rows={linesToRows(x, lines, 1)} />
             </div>
             <LineChart label={`${titleName(t)} 與${gl}典型走勢`} x={x} invert min={1} max={11} ticks={[1, 3, 5, 7, 10, 11]}
-              fmt={v => (v === 11 ? '榜外' : `第 ${v}`)} lines={lines} />
+              fmt={v => (v === 11 ? '榜外' : `第 ${v}`)} lines={lines} height={180} />
             <p className="muted small">灰線是 {band.n} 部{gl}（2021-04-15 之後第一次上榜）同一天的名次中位數，淺灰是前 25% 與後 25%；不在榜記為「榜外」，缺資料日不算。落在兩條淺灰線之間算正常。</p>
           </>
         )
-      })()}
-
-      {seasons.length > 1 && (() => {
+      })() },
+        { key: 'seasons', label: '各季對照', content: seasons.length > 1 && (() => {
         const n = Math.max(...seasons.map(c => c.ranks.length))
         const x = Array.from({ length: n }, (_, k) => `第 ${k + 1} 天`)
         const lines = seasons.map(c => ({ key: c.title.id, label: c.title.season ? `第 ${c.title.season} 季` : titleName(c.title), values: c.ranks }))
@@ -160,30 +155,27 @@ export default function TitlePage({ id }: { id: string }) {
               <h2>各季對照</h2>
               <DownloadCsv name={`${t.series}-各季對照`} header={['首次上榜後', ...lines.map(l => l.label)]} rows={linesToRows(x, lines, 0)} />
             </div>
-            <LineChart label="各季首次上榜後的每日名次" x={x} invert min={1} max={10} ticks={[1, 3, 5, 7, 10]} fmt={v => `第 ${v}`} lines={lines} />
+            <LineChart label="各季首次上榜後的每日名次" x={x} invert min={1} max={10} ticks={[1, 3, 5, 7, 10]} fmt={v => `第 ${v}`} lines={lines} height={180} />
             <p className="muted small">各季從自己第一次上榜那天起算，看哪一季衝得高、撐得久。</p>
           </>
         )
-      })()}
-
-      {siblings.length > 0 && (
+      })() },
+        { key: 'series', label: '同系列', content: siblings.length > 0 && (
         <>
-          <h2>同系列</h2>
           <ul className="compact">
             {siblings.sort((a, b) => (a.season ?? 0) - (b.season ?? 0)).map(s => (
               <li key={s.id}><TitleLink id={s.id} name={titleName(s)} cat={s.type} /> <span className="muted">{s.stats.score} 分・{s.stats.days} 天</span></li>
             ))}
           </ul>
         </>
-      )}
-
-      {weeks.length > 0 && (
+      ) },
+        { key: 'weekly', label: '官方週榜', content: weeks.length > 0 && (
         <>
-          <h2>官方週榜</h2>
+          <Limit n={10} items={weeks}>{rows => (
           <div className="scroll-x"><table>
             <thead><tr><th>週次</th><th>台灣名次</th><th>全球榜</th><th>全球觀看數</th><th>進前十國家數</th><th>鄰國名次</th></tr></thead>
             <tbody>
-              {weeks.map(({ week, e }) => (
+              {rows.map(({ week, e }) => (
                 <tr key={week.week}>
                   <td>{week.start} – {week.week}</td><td>{e.rank}</td>
                   <td>{e.global ? `${e.global.lang === 'en' ? '英語' : '非英語'}第 ${e.global.rank} 名` : '—'}</td>
@@ -193,8 +185,10 @@ export default function TitlePage({ id }: { id: string }) {
               ))}
             </tbody>
           </table></div>
+          )}</Limit>
         </>
-      )}
+      ) },
+      ]} />
     </>
   )
 }

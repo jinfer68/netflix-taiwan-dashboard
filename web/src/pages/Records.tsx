@@ -3,7 +3,7 @@ import { useData } from '../data/load'
 import type { RecordBoard } from '../data/types'
 import { titleName } from '../data/select'
 import { byGroupOrder, groupColor, groupLabel } from '../data/design'
-import { CatToggle, GroupTag, PageHead, Select, Status, TitleLink, useCat } from '../components/ui'
+import { CatToggle, GroupTag, Limit, PageHead, Select, Status, TitleLink, useCat } from '../components/ui'
 import { LengthBar, ShareBar } from '../components/ShareBar'
 import { useQueryParam } from '../router'
 
@@ -43,11 +43,12 @@ export default function Records() {
       </PageHead>
       {shown.length > 0 && <ShareBar title={`${b.label}前 ${shown.length} 名，各產地類型占幾席`} counts={counts} cat={cat} />}
       {shown.length === 0 ? <p className="muted">這個條件下沒有作品。</p> : (
+        <Limit n={12} items={shown}>{rows => (
         <div className="scroll-x">
           <table>
             <thead><tr><th>名次</th><th>作品</th><th>{b.head}</th><th>{board === 'comeback' ? '回榜日' : board === 'longest_no1' ? '那段開始' : '首次上榜'}</th></tr></thead>
             <tbody>
-              {shown.map((x, i) => (
+              {rows.map((x, i) => (
                 <tr key={x.id}>
                   <td>{i + 1}</td>
                   <td className="name"><TitleLink id={x.id} name={titleName(byId.get(x.id))} cat={cat} /> <GroupTag group={x.group} cat={cat} /></td>
@@ -62,6 +63,7 @@ export default function Records() {
             </tbody>
           </table>
         </div>
+        )}</Limit>
       )}
       <p className="muted small">共 {items.length} 部符合條件，顯示前 {shown.length} 名。日榜從 2021-04-05 開始，之前的紀錄不在這裡。</p>
     </>
