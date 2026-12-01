@@ -1,7 +1,7 @@
 // 期間選單：各頁共用（網址 ?period=，可分享）。先選單位（最近幾天、某年、某季、某月、自訂），再選哪一段
 import { useMemo } from 'react'
 import type { Daily } from '../data/types'
-import { periodLabel, periodOptions, periodUnit, RECENT_CHOICES } from '../data/period'
+import { periodLabel, periodOptions, periodUnit, RECENT_CHOICES, SINCE } from '../data/period'
 import { useQueryParam } from '../router'
 import { Select } from './ui'
 
@@ -18,11 +18,12 @@ export function PeriodPicker({ daily, value, onChange, allowAll = true, label = 
   const last = daily.dates[daily.dates.length - 1]
   const units = [
     ...(allowAll ? [{ value: 'all', label: '全部' }] : []),
+    { value: SINCE, label: '2023 年起' },
     ...RECENT_CHOICES.map(n => ({ value: `last${n}`, label: `最近 ${n} 天` })),
     { value: 'year', label: '某一年' }, { value: 'quarter', label: '某一季' }, { value: 'month', label: '某個月' },
     { value: 'custom', label: '自訂日期' },
   ]
-  const unitValue = unit === 'last' ? value : unit
+  const unitValue = unit === 'last' || unit === 'since' ? value : unit
   const pickUnit = (u: string) => {
     if (u === 'year' || u === 'quarter' || u === 'month') return onChange(opts[u][0])
     if (u === 'custom') {

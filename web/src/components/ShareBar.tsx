@@ -3,8 +3,9 @@ import type { Cat } from '../data/types'
 import { byGroupOrder, groupColor, groupLabel } from '../data/design'
 import './sharebar.css'
 
-export function ShareBar({ title, counts, cat, unit = '席' }: {
+export function ShareBar({ title, counts, cat, unit = '席', prev, prevLabel = '去年同期' }: {
   title: string; counts: Record<string, number>; cat: Cat; unit?: string
+  prev?: Record<string, number> | null; prevLabel?: string   // 有給就在條下列出各組比 prev 多或少幾個百分點
 }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const groups = Object.keys(counts).filter(g => counts[g] > 0).sort(byGroupOrder)
@@ -21,7 +22,32 @@ export function ShareBar({ title, counts, cat, unit = '席' }: {
           </span>
         ))}
       </div>
+      {prev && <ShareDelta counts={counts} prev={prev} cat={cat} label={prevLabel} />}
     </div>
+  )
+}
+
+/** 各組占比比較期多或少幾個百分點；變動 ≥ 1 點的依變動大小排在前面，最多列 6 組 */
+export function ShareDelta({ counts, prev, cat, label }: {
+  counts: Record<string, number>; prev: Record<string, number>; cat: Cat; label: string
+}) {
+  const sum = (c: Record<string, number>) => Object.values(c).reduce((a, b) => a + b, 0)
+  const t1 = sum(counts), t0 = sum(prev)
+  if (!t1 || !t0) return null
+  const rows = [...new Set([...Object.keys(counts), ...Object.keys(prev)])]
+    .map(g => ({ g, now: (counts[g] ?? 0) / t1 * 100, d: ((counts[g] ?? 0) / t1 - (prev[g] ?? 0) / t0) * 100 }))
+    .filter(r => Math.abs(r.d) >= 1)
+    .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
+    .slice(0, 6)
+  return (
+    <p className="share-delta">
+      <span className="muted">比{label}：</span>
+      {rows.length === 0 ? <span className="muted">各組變動都不到 1 個百分點</span> : rows.map(r => (
+        <span key={r.g} className={r.d > 0 ? 'ratio-up' : 'ratio-down'}>
+          {groupLabel(r.g, cat)} {r.d > 0 ? '+' : '−'}{Math.abs(Math.round(r.d))} 點
+        </span>
+      ))}
+    </p>
   )
 }
 

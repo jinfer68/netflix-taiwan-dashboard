@@ -35,6 +35,7 @@ export interface Title {
   episodes?: number | null
   runtime?: number | null
   tw_release?: string | null
+  release_way?: '一次上完' | '分批' | '週播' | null   // 影集該季上架方式：手填 release_type 優先，否則 tmdb_enrich.py 依每集播出日算
   rating_tw?: string | null
   cast?: string[]
   directors?: string[]
@@ -167,6 +168,7 @@ export interface TrendLevel {
 
 export interface Trends {
   month: TrendLevel
+  quarter: TrendLevel
   year: TrendLevel
   age_buckets: string[]
 }

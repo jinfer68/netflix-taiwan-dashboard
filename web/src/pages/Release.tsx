@@ -1,12 +1,14 @@
 // 上架與原創：哪個月份新作品最多、最容易突圍（上架時機與競爭強度），以及 Netflix 原創對授權作品的表現
-// 只看 2021-04-15 之後第一次上榜的作品（更早就在榜的不知道第一天）；原創只算 Netflix 明文出資或掛名（titles.json 的 original）
+// 只看 2023 年起第一次上榜的作品（2026-12-01 使用者：之前日榜計算方式不同）；可篩原創／獨家／上架方式；原創只算 Netflix 明文出資或掛名（titles.json 的 original）
 import { useData } from '../data/load'
 import type { Title } from '../data/types'
 import { CatToggle, PageHead, Status, Tabs, useCat } from '../components/ui'
 import { DownloadCsv } from '../components/charts'
 import { LengthBar } from '../components/ShareBar'
+import { COMPARE_FROM, FILTER_NOTE, filterLabel, matchFilter } from '../data/filters'
+import { useReleaseFilter } from '../components/ReleaseFilters'
 
-const DEBUT_FROM = '2021-04-15'
+const DEBUT_FROM = COMPARE_FROM
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
 
 const median = (xs: number[]) => {
@@ -27,9 +29,10 @@ function summarize(ts: Title[]) {
 
 export default function Release() {
   const [cat] = useCat()
+  const [filter, filterControls] = useReleaseFilter(cat)
   const { data, error } = useData('titles')
   if (!data) return <Status error={error} />
-  const debuts = data.titles.filter(t => t.type === cat && t.stats.days > 0 && (t.stats.first ?? '') >= DEBUT_FROM)
+  const debuts = data.titles.filter(t => t.type === cat && t.stats.days > 0 && (t.stats.first ?? '') >= DEBUT_FROM && matchFilter(t, filter))
   const years = [...new Set(debuts.map(t => t.stats.first!.slice(0, 4)))].sort()
   // 完整年份才算月平均：今年還沒過完的月份不算進「每月平均新作品數」
   const lastDate = debuts.reduce((m, t) => (t.stats.first! > m ? t.stats.first! : m), '')
@@ -51,8 +54,9 @@ export default function Release() {
   })
   return (
     <>
-      <PageHead title="上架時機與原創" note={`${debuts.length} 部 ${DEBUT_FROM} 之後第一次上榜的${cat === 'tv' ? '節目' : '電影'}（第一次上榜的月份當作上架時機）。`}>
+      <PageHead title="上架時機與原創" note={`${debuts.length} 部 2023 年起第一次上榜的${filterLabel(filter) ? filterLabel(filter) : ''}${cat === 'tv' ? '節目' : '電影'}（第一次上榜的月份當作上架時機）。${filterLabel(filter) ? FILTER_NOTE : ''}`}>
         <CatToggle />
+        {filterControls}
       </PageHead>
       <Tabs tabs={[
         { key: 'month', label: '上架月份', content: <>
@@ -77,7 +81,7 @@ export default function Release() {
           </tbody>
         </table>
       </div>
-      <p className="muted small">全部平均：進前三 {all.top3}%、拿第 1 {all.no1}%、在榜天數中位數 {all.days} 天。每年平均只算資料涵蓋到的月份；缺資料多的年份（2021、2023）會讓那幾個月偏少。這裡只放數字，不代表因果。</p>
+      <p className="muted small">全部平均：進前三 {all.top3}%、拿第 1 {all.no1}%、在榜天數中位數 {all.days} 天。每年平均只算資料涵蓋到的月份；這裡只放數字，不代表因果。</p>
         </> },
         { key: 'orig', label: '原創 vs 授權', content: <>
       <h2>Netflix 原創 vs 授權作品</h2>

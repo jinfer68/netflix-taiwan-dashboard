@@ -1,5 +1,8 @@
-// 趨勢：各面向名額佔比隨時間的變化（折線圖＋表格）、1–12 月的季節曲線、各年積分前 10
+// 趨勢（2026-12-01 起只算 2023 年起、可篩原創／獨家／上架方式，在瀏覽器從日榜重算）：各面向名額佔比隨時間的變化（折線圖＋表格）、1–12 月的季節曲線、各年積分前 10
+import { useMemo } from 'react'
 import { useData } from '../data/load'
+import { FILTER_NOTE, filterLabel, trendLevel } from '../data/filters'
+import { useReleaseFilter } from '../components/ReleaseFilters'
 import { TREND_DIMS } from '../data/types'
 import type { TrendDim } from '../data/types'
 import { originName, pct, titleName } from '../data/select'
@@ -20,10 +23,22 @@ export default function Trends() {
   const [dim, setDim] = useQueryParam('dim', 'group')
   const [level, setLevel] = useQueryParam('level', 'year')
   const [topN, setTopN] = useQueryParam('top', '8')
-  const { data, error } = useData('trends', 'titles')
-  if (!data) return <Status error={error} />
+  const [filter, filterControls] = useReleaseFilter(cat)
+  const { data, error } = useData('daily', 'titles')
   const d = (TREND_DIMS as string[]).includes(dim) ? (dim as TrendDim) : 'group'
-  const lv = data.trends[level === 'month' ? 'month' : 'year']
+  const lvl = level === 'month' || level === 'quarter' ? level : 'year'
+  const dims: TrendDim[] = d === 'group' ? ['group'] : ['group', d]
+  const fkey = `${filter.orig}|${filter.excl}|${filter.rel}`
+  const lv = useMemo(() => data && trendLevel(data.daily, data.titles, cat, lvl, dims, filter), [data, cat, lvl, d, fkey])  // eslint-disable-line react-hooks/exhaustive-deps
+  const monthLv = useMemo(() => data && (lvl === 'month' ? lv : trendLevel(data.daily, data.titles, cat, 'month', dims, filter)), [data, cat, lvl, d, fkey, lv])  // eslint-disable-line react-hooks/exhaustive-deps
+  if (!data || !lv || !monthLv) return <Status error={error} />
+  const unitWord = lvl === 'month' ? '每月' : lvl === 'quarter' ? '每季' : '每年'
+  const keyLabel = (k: string) => (lvl === 'quarter' ? `${k.slice(0, 4)} 第 ${k.slice(5)} 季` : lvl === 'year' ? `${k} 年` : k)
+  // 去年同期在 keys 裡的位置：年往前 1 格；季、月找同季同月的前一年
+  const prevYearIdx = (i: number) => {
+    const k = lv.keys[i]
+    return lv.keys.indexOf(lvl === 'year' ? String(Number(k) - 1) : `${Number(k.slice(0, 4)) - 1}${k.slice(4)}`)
+  }
   const block = lv[cat]
   const byId = new Map(data.titles.map(t => [t.id, t]))
   const values = Object.entries(block.dims[d])
@@ -38,29 +53,35 @@ export default function Trends() {
   const yMax = Math.min(1, Math.ceil(top * 10) / 10)
   const yTicks = [0, yMax / 2, yMax]
   const months = Array.from({ length: 12 }, (_, i) => `${i + 1} 月`)
-  const mBlock = data.trends.month[cat].dims[d]
+  const mBlock = monthLv[cat].dims[d]
   const seasonLines = values.slice(0, 8).filter(v => mBlock[v.k])
-    .map(v => ({ key: v.k, label: label(v.k), color: color(v.k), values: seasonality(data.trends.month, cat, mBlock[v.k]) }))
+    .map(v => ({ key: v.k, label: label(v.k), color: color(v.k), values: seasonality(monthLv, cat, mBlock[v.k]) }))
   const sTop = Math.max(0.1, ...seasonLines.flatMap(l => l.values.filter((x): x is number => x != null)))
   const sMax = Math.min(1, Math.ceil(sTop * 10) / 10)
   const last = lv.keys.length - 1
   const latest: Record<string, number> = {}
   Object.entries(block.dims.group).forEach(([g, sr]) => { if (sr.slots[last]) latest[g] = sr.slots[last] })
+  const pl = prevYearIdx(last)
+  const prevLatest: Record<string, number> | null = pl < 0 ? null : {}
+  if (prevLatest) Object.entries(block.dims.group).forEach(([g, sr]) => { if (sr.slots[pl]) prevLatest[g] = sr.slots[pl] })
+  const partial = lvl !== 'month' && lv.days[last] < (lvl === 'year' ? 360 : 89)
   return (
     <>
       <PageHead title="產地趨勢"
-        note={<>名額佔比＝該類作品佔了多少日榜位置。{MULTI.includes(d) ? '一部作品可有多個類型或主題，佔比加總會超過 100%。' : ''}缺資料多的期間（2021、2023）看比例，不看總數。</>}>
+        note={<>名額佔比＝該類作品佔了多少日榜位置。{MULTI.includes(d) ? '一部作品可有多個類型或主題，佔比加總會超過 100%。' : ''}只算 2023 年起（之前日榜計算方式不同）。{filterLabel(filter) ? `只看${filterLabel(filter)}的作品。${FILTER_NOTE}` : ''}{partial ? `最新一期還沒結束，跟去年同期比的是去年整${lvl === 'year' ? '年' : '季'}，季節性強的組會有偏差；要比同樣日子請用「近期走勢」選期間。` : ''}</>}>
         <CatToggle />
+        {filterControls}
         <Select label="面向" value={d} onChange={setDim} options={TREND_DIMS.map(x => ({ value: x, label: DIM_LABEL[x] }))} />
-        <Select label="單位" value={level} onChange={setLevel} options={[{ value: 'year', label: '年' }, { value: 'month', label: '月' }]} />
+        <Select label="單位" value={level} onChange={setLevel} options={[{ value: 'year', label: '年' }, { value: 'quarter', label: '季' }, { value: 'month', label: '月' }]} />
         <Select label="顯示" value={topN} onChange={setTopN} options={['5', '8', '12', '20'].map(n => ({ value: n, label: `前 ${n} 名` }))} />
       </PageHead>
-      <ShareBar title={`${lv.keys[last]}${level === 'month' ? '' : ' 年'}各產地類型占幾成名額（${block.slots[last]} 個名額）`} counts={latest} cat={cat} unit="個名額" />
+      <ShareBar title={`${keyLabel(lv.keys[last])}${partial ? '（到目前）' : ''}各產地類型占幾成名額（${block.slots[last]} 個名額）`}
+        counts={latest} cat={cat} unit="個名額" prev={prevLatest} prevLabel={pl >= 0 ? `去年同期（${keyLabel(lv.keys[pl])}）` : ''} />
       <Tabs tabs={[
         { key: 'line', label: '走勢', content: <>
       <div className="chart-head">
-        <h2>名額佔比（{level === 'month' ? '每月' : '每年'}，前 {lines.length} 名）</h2>
-        <DownloadCsv name={`趨勢-${cat}-${DIM_LABEL[d]}-${level === 'month' ? '每月' : '每年'}`} header={[level === 'month' ? '月份' : '年份', ...lines.map(l => l.label)]}
+        <h2>名額佔比（{unitWord}，前 {lines.length} 名）</h2>
+        <DownloadCsv name={`趨勢-${cat}-${DIM_LABEL[d]}-${unitWord}`} header={[lvl === 'month' ? '月份' : lvl === 'quarter' ? '季' : '年份', ...lines.map(l => l.label)]}
           rows={linesToRows(lv.keys, lines)} />
       </div>
       <LineChart label={`${DIM_LABEL[d]}名額佔比`} x={lv.keys} min={0} max={yMax} ticks={yTicks} fmt={pctFmt} lines={lines} />
@@ -73,16 +94,21 @@ export default function Trends() {
       <LineChart label={`${DIM_LABEL[d]}的季節曲線`} x={months} min={0} max={sMax} ticks={[0, sMax / 2, sMax]} fmt={pctFmt} lines={seasonLines} />
       <p className="muted small">每個月份取各年同月名額佔比的平均，缺資料的月份不算；看寒暑假、年底是否有固定變化。</p>
         </> },
-        { key: 'table', label: level === 'month' ? '逐月數字' : '逐年數字', content: <>
+        { key: 'table', label: `${unitWord.slice(1)}數字`, content: <>
       <div className="scroll-x">
         <table className="trend">
           <thead>
-            <tr><th>{DIM_LABEL[d]}</th>{lv.keys.map(k => <th key={k}>{k}</th>)}</tr>
+            <tr><th>{DIM_LABEL[d]}</th>{pl >= 0 && <th>{lv.keys[last]} 比 {lv.keys[pl]}</th>}{lv.keys.map(k => <th key={k}>{k}</th>)}</tr>
           </thead>
           <tbody>
             {values.map(v => (
               <tr key={v.k}>
                 <td className="name">{label(v.k)}</td>
+                {pl >= 0 && (() => {
+                  const sh = (j: number) => (block.slots[j] ? v.s.slots[j] / block.slots[j] : 0)
+                  const dp = Math.round((sh(last) - sh(pl)) * 100)
+                  return <td className={dp > 0 ? 'ratio-up' : dp < 0 ? 'ratio-down' : 'muted'}>{dp > 0 ? '+' : dp < 0 ? '−' : '±'}{Math.abs(dp)} 點</td>
+                })()}
                 {lv.keys.map((k, i) => {
                   const share = block.slots[i] ? v.s.slots[i] / block.slots[i] : 0
                   return (
@@ -95,17 +121,17 @@ export default function Trends() {
               </tr>
             ))}
             <tr className="muted">
-              <td>有資料天數</td>{lv.days.map((n, i) => <td key={i}>{n}</td>)}
+              <td>有資料天數</td>{pl >= 0 && <td />}{lv.days.map((n, i) => <td key={i}>{n}</td>)}
             </tr>
           </tbody>
         </table>
       </div>
         </> },
-        { key: 'tops', label: '各年前 10', content: level !== 'month' && <>
+        { key: 'tops', label: lvl === 'quarter' ? '各季前 10' : '各年前 10', content: lvl !== 'month' && <>
           <div className="year-tops">
             {lv.keys.map((k, i) => (
               <div key={k}>
-                <h3>{k}</h3>
+                <h3>{keyLabel(k)}</h3>
                 <ol className="compact">{block.top[i].map(id => <li key={id}><TitleLink id={id} name={titleName(byId.get(id))} cat={cat} /></li>)}</ol>
               </div>
             ))}

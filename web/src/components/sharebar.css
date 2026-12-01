@@ -12,3 +12,4 @@
 .pct-track i { display: block; height: 100%; }
 .ratio-up { color: var(--accent); }
 .ratio-down { color: var(--muted); }
+.share-delta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 13px; }

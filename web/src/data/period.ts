@@ -3,7 +3,10 @@
 // 口徑與 build_web_data.py 一致：第 1 名 10 分、第 10 名 1 分；缺資料日不補、不算。
 import type { Cat, Change, Daily, Title, TitleBasic, Today, TodayRow } from './types'
 
-export type PeriodUnit = 'all' | 'last' | 'year' | 'quarter' | 'month' | 'custom'
+export type PeriodUnit = 'all' | 'since' | 'last' | 'year' | 'quarter' | 'month' | 'custom'
+
+/** 2023 年起（?period=since2023）：長期比較的預設（之前日榜計算方式不同，見 data/filters.ts） */
+export const SINCE = 'since2023'
 
 export interface Period {
   raw: string
@@ -17,6 +20,7 @@ export interface Period {
 export const RECENT_CHOICES = [7, 30, 90]
 
 export function periodUnit(raw: string): PeriodUnit {
+  if (raw === SINCE) return 'since'
   if (/^last\d+$/.test(raw)) return 'last'
   if (/^\d{4}$/.test(raw)) return 'year'
   if (/^\d{4}Q[1-4]$/.test(raw)) return 'quarter'
@@ -26,6 +30,7 @@ export function periodUnit(raw: string): PeriodUnit {
 }
 
 function range(raw: string, unit: PeriodUnit): [string, string] {
+  if (unit === 'since') return ['2023-01-01', '9999-12-31']
   if (unit === 'year') return [`${raw}-01-01`, `${raw}-12-31`]
   if (unit === 'quarter') {
     const q = Number(raw.slice(5))
@@ -42,6 +47,7 @@ function range(raw: string, unit: PeriodUnit): [string, string] {
 
 export function periodLabel(raw: string): string {
   const unit = periodUnit(raw)
+  if (unit === 'since') return '2023 年起'
   if (unit === 'last') return `最近 ${raw.slice(4)} 天`
   if (unit === 'year') return `${raw} 年`
   if (unit === 'quarter') return `${raw.slice(0, 4)} 年第 ${raw.slice(5)} 季`
@@ -64,6 +70,16 @@ export function resolvePeriod(daily: Daily, raw: string): Period {
   const from = idx.length ? daily.dates[idx[0]] : ''
   const to = idx.length ? daily.dates[idx[idx.length - 1]] : ''
   return { raw, unit, label: periodLabel(unit === 'all' ? 'all' : raw), idx, from, to }
+}
+
+/** 去年同期（2026-12-01 使用者要求：數字都附跟去年同期比）：取期間實際有資料的第一天到最後一天，各往前推一年。
+ *  今年只到 11/29，就比去年 1/1–11/29，兩邊天數口徑一樣。全部期間沒有去年同期，回傳 null。 */
+export function lastYearPeriod(daily: Daily, p: Period): Period | null {
+  if (p.unit === 'all' || p.unit === 'since' || !p.idx.length) return null
+  const back = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`
+  const [a, b] = p.unit === 'last' || p.unit === 'custom' ? [p.from, p.to] : range(p.raw, p.unit)
+  const prev = resolvePeriod(daily, `${back(a)}~${back(p.unit === 'last' || p.unit === 'custom' ? b : p.to)}`)
+  return prev.idx.length ? prev : null
 }
 
 /** 期間選單的選項：有資料的年、季、月（新到舊） */
