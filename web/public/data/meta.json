@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-01T10:02:31",
+  "generated_at": "2026-12-02T16:00:12",
   "first": "2021-04-05",
-  "through": "2026-11-30",
-  "weekly_through": "2026-11-22",
+  "through": "2026-12-01",
+  "weekly_through": "2026-11-29",
   "neighbors": [
     "JP",
     "KR",
@@ -17,7 +17,7 @@
   ],
   "counts": {
     "tv": 890,
-    "film": 1615
+    "film": 1619
   },
   "missing": [],
   "partial": [
@@ -211,6 +211,6 @@
   },
   "coverage": {
     "tv": 855,
-    "film": 1559
+    "film": 1561
   }
 }
