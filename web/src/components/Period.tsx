@@ -1,53 +1,68 @@
-// 期間選單：各頁共用（網址 ?period=，可分享）。先選單位（最近幾天、某年、某季、某月、自訂），再選哪一段
-import { useMemo } from 'react'
+// 期間選單：各頁共用（網址 ?period=，可分享）。像舊版那樣逐層點：先點年（或全部、最近幾天），再點季，再點月
+import { useMemo, useState } from 'react'
 import type { Daily } from '../data/types'
-import { periodLabel, periodOptions, periodUnit, RECENT_CHOICES, SINCE } from '../data/period'
+import { periodOptions, periodUnit, RECENT_CHOICES, SINCE } from '../data/period'
 import { useQueryParam } from '../router'
-import { Select } from './ui'
 
 export function usePeriodParam(fallback: string): [string, (v: string) => void] {
   return useQueryParam('period', fallback)
 }
 
+const qOf = (month: string) => Math.ceil(Number(month.slice(5, 7)) / 3)
+
 export function PeriodPicker({ daily, value, onChange, allowAll = true, label = '期間' }: {
   daily: Daily; value: string; onChange: (v: string) => void; allowAll?: boolean; label?: string
 }) {
+  const [other, setOther] = useState(false)
   const opts = useMemo(() => periodOptions(daily), [daily])
   const unit = periodUnit(value)
   const first = daily.dates[0]
   const last = daily.dates[daily.dates.length - 1]
-  const units = [
-    ...(allowAll ? [{ value: 'all', label: '全部' }] : []),
-    { value: SINCE, label: '2023 年起' },
-    ...RECENT_CHOICES.map(n => ({ value: `last${n}`, label: `最近 ${n} 天` })),
-    { value: 'year', label: '某一年' }, { value: 'quarter', label: '某一季' }, { value: 'month', label: '某個月' },
-    { value: 'custom', label: '自訂日期' },
-  ]
-  const unitValue = unit === 'last' || unit === 'since' ? value : unit
-  const pickUnit = (u: string) => {
-    if (u === 'year' || u === 'quarter' || u === 'month') return onChange(opts[u][0])
-    if (u === 'custom') {
-      const a = new Date(Date.parse(`${last}T00:00:00Z`) - 29 * 86400000).toISOString().slice(0, 10)
-      return onChange(`${a < first ? first : a}~${last}`)
-    }
-    onChange(u)
-  }
+  const year = unit === 'year' || unit === 'quarter' || unit === 'month' ? value.slice(0, 4) : ''
+  const quarter = unit === 'quarter' ? value : unit === 'month' ? `${year}Q${qOf(value)}` : ''
+  const quarters = year ? opts.quarter.filter(q => q.startsWith(year)).reverse() : []
+  const months = quarter ? opts.month.filter(m => m.startsWith(year) && `${year}Q${qOf(m)}` === quarter).reverse() : []
+  const special = unit === 'since' || unit === 'last' || unit === 'custom'   // 選了這些就保持展開
   const [a, b] = unit === 'custom' ? value.split('~') : ['', '']
+  const pickCustom = () => {
+    const from = new Date(Date.parse(`${last}T00:00:00Z`) - 29 * 86400000).toISOString().slice(0, 10)
+    onChange(`${from < first ? first : from}~${last}`)
+  }
+  const Chip = ({ on, v, children }: { on: boolean; v: string; children: string }) =>
+    <button className={on ? 'on' : ''} onClick={() => onChange(v)}>{children}</button>
   return (
-    <span className="period">
-      <Select label={label} value={units.some(u => u.value === unitValue) ? unitValue : units[0].value} onChange={pickUnit} options={units} />
-      {(unit === 'year' || unit === 'quarter' || unit === 'month') && (
-        <Select label={unit === 'year' ? '年' : unit === 'quarter' ? '季' : '月'} value={value} onChange={onChange}
-          options={opts[unit].map(v => ({ value: v, label: periodLabel(v) }))} />
+    <div className="period-pick">
+      <div className="chips"><span className="lab">{label}</span>
+        {allowAll && <Chip on={unit === 'all'} v="all">全部</Chip>}
+        {opts.year.map(y => <Chip key={y} on={year === y} v={y}>{`${y} 年`}</Chip>)}
+        <button className="link" onClick={() => setOther(!other)}>其他範圍 {other || special ? '▴' : '▾'}</button>
+      </div>
+      {(other || special) && (
+        <div className="chips"><span className="lab">其他</span>
+          <Chip on={unit === 'since'} v={SINCE}>2023 年起</Chip>
+          {RECENT_CHOICES.map(n => <Chip key={n} on={value === `last${n}`} v={`last${n}`}>{`最近 ${n} 天`}</Chip>)}
+          <button className={unit === 'custom' ? 'on' : ''} onClick={pickCustom}>自訂日期</button>
+        </div>
       )}
-      {unit === 'custom' && <>
-        <label className="select"><span>從</span>
+      {quarters.length > 0 && (
+        <div className="chips"><span className="lab">{year} 年</span>
+          <Chip on={unit === 'year'} v={year}>全年</Chip>
+          {quarters.map(q => <Chip key={q} on={quarter === q} v={q}>{`第 ${q.slice(-1)} 季`}</Chip>)}
+        </div>
+      )}
+      {months.length > 0 && (
+        <div className="chips"><span className="lab">第 {quarter.slice(-1)} 季</span>
+          <Chip on={unit === 'quarter'} v={quarter}>整季</Chip>
+          {months.map(m => <Chip key={m} on={value === m} v={m}>{`${Number(m.slice(5))} 月`}</Chip>)}
+        </div>
+      )}
+      {unit === 'custom' && (
+        <div className="chips"><span className="lab">日期</span>
           <input type="date" value={a} min={first} max={last} onChange={e => e.target.value && onChange(`${e.target.value}~${b}`)} />
-        </label>
-        <label className="select"><span>到</span>
+          <span>～</span>
           <input type="date" value={b} min={first} max={last} onChange={e => e.target.value && onChange(`${a}~${e.target.value}`)} />
-        </label>
-      </>}
-    </span>
+        </div>
+      )}
+    </div>
   )
 }

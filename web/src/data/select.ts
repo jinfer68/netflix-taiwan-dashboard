@@ -10,6 +10,9 @@ const ORIGIN_ZH: Record<string, string> = {
   AU: '澳洲', ID: '印尼', PH: '菲律賓', MY: '馬來西亞', SG: '新加坡', VN: '越南', BR: '巴西', AR: '阿根廷',
   TR: '土耳其', DK: '丹麥', SE: '瑞典', NO: '挪威', BE: '比利時', NL: '荷蘭', ZA: '南非', NG: '尼日利亞',
   IE: '愛爾蘭', CZ: '捷克', CO: '哥倫比亞', CL: '智利', FI: '芬蘭', IS: '冰島', RU: '俄羅斯', NZ: '紐西蘭',
+  LV: '拉脫維亞', PE: '秘魯', RO: '羅馬尼亞', RS: '塞爾維亞', UA: '烏克蘭',
+  AT: '奧地利', CH: '瑞士', PT: '葡萄牙', GR: '希臘', HU: '匈牙利', EG: '埃及', SA: '沙烏地阿拉伯', AE: '阿拉伯聯合大公國',
+  IL: '以色列', KE: '肯亞', CU: '古巴', VE: '委內瑞拉', UY: '烏拉圭', LT: '立陶宛', EE: '愛沙尼亞', BG: '保加利亞', HR: '克羅埃西亞',
 }
 
 export function originName(code: string | null | undefined): string {

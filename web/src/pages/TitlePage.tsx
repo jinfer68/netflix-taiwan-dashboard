@@ -34,7 +34,7 @@ export default function TitlePage({ id }: { id: string }) {
     ['英文片名', t.en],
     ['產地類型', groupLabel(t.group, t.type)],
     ['產地', [t.origin, ...t.co_origins].filter(Boolean).map(originName).join('、')],
-    ['形式／細類型', [...t.form, ...t.genres].join('、')],
+    ['形式／細類型', [...new Set([...t.form, ...t.genres])].join('、')],
     ['主題', t.themes.join('、')],
     ['Netflix 原創', t.original == null ? '未知' : t.original ? '是' : '否'],
     ['首播／首映', t.premiere],

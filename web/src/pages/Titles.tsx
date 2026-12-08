@@ -1,11 +1,11 @@
 // 作品資料庫：全部作品可篩選、排序、下載；選了期間（?period=）就變成那段期間的排行（積分、天數、最佳名次都只算期間內）
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useData } from '../data/load'
 import type { Stats, Title } from '../data/types'
 import { periodStats, resolvePeriod } from '../data/period'
 import { PeriodPicker, usePeriodParam } from '../components/Period'
 import { originName, titleName } from '../data/select'
-import { CatToggle, GroupTag, PageHead, Select, Status, TitleLink, useCat } from '../components/ui'
+import { CatToggle, GroupTag, PageHead, Select, Status, Tabs, TitleLink, useCat } from '../components/ui'
 import { LengthBar } from '../components/ShareBar'
 import { groupColor } from '../data/design'
 import { useQueryParam } from '../router'
@@ -39,6 +39,7 @@ export default function Titles() {
   const [sort, setSort] = useQueryParam('sort', 'score')
   const [page, setPage] = useQueryParam('page', '1')
   const [periodRaw, setPeriod] = usePeriodParam('all')
+  const [more, setMore] = useState(false)
   const { data, error } = useData('titles', 'meta', 'daily')
   const period = useMemo(() => (data ? resolvePeriod(data.daily, periodRaw) : null), [data, periodRaw])
   const rows = useMemo(() => {
@@ -62,26 +63,31 @@ export default function Titles() {
   const shown = rows.slice((p - 1) * PAGE, p * PAGE)
   const maxDays = Math.max(1, ...shown.map(r => r.s.days))     // 同一頁用同一把尺
   const years = [...new Set(data.titles.map(t => (t.stats.first ?? '').slice(0, 4)).filter(Boolean))].sort().reverse()
+  const moreCount = [genre, theme, year].filter(Boolean).length
+  const moreOn = moreCount > 0     // 有套用就保持展開，避免看不見的條件
   const download = () => {
     const url = URL.createObjectURL(new Blob(['﻿' + toCsv(rows, period.from, period.to)], { type: 'text/csv' }))
     Object.assign(document.createElement('a'), { href: url, download: `netflix-tw-${cat}${inPeriod ? `-${period.from}_${period.to}` : ''}.csv` }).click()
     URL.revokeObjectURL(url)
   }
-  return (
+  const top = rows.slice(0, 20)
+  const topMax = Math.max(1, ...top.map(r => r.s.score))
+  const bars = (
+    <div className="hbars">
+      {top.map(({ t, s }, k) => (
+        <div className="hbar" key={t.id}>
+          <span className="muted n">{k + 1}</span>
+          <span className="name"><TitleLink id={t.id} name={titleName(t)} cat={cat} />{t.original ? <span className="tag">N</span> : null}</span>
+          <span className="track"><i style={{ width: `${(s.score / topMax) * 100}%`, background: groupColor(t.group) }} /></span>
+          <b>{s.score} 分</b>
+          <span className="muted small">{s.days} 天・最佳第 {s.best ?? '—'}</span>
+        </div>
+      ))}
+      {top.length === 0 && <p className="muted">這段期間沒有符合的作品</p>}
+    </div>
+  )
+  const tableView = (
     <>
-      <PageHead title={inPeriod ? `${period.label}排行` : '歷年排行'}
-        note={inPeriod ? `${period.from} 至 ${period.to}（${period.idx.length} 個有資料的日子）上過日榜的 ${rows.length} 部；積分、天數、最佳名次、最長連續都只算這段期間`
-          : `${rows.length} 部（搜尋片名、英文名、別名、演員）`}>
-        <CatToggle />
-        <PeriodPicker daily={data.daily} value={periodRaw} onChange={pickPeriod} label="上榜期間" />
-        <label className="select"><span>搜尋</span><input value={q} onChange={e => { setQ(e.target.value) }} placeholder="片名或演員" /></label>
-        <Select label="產地" value={origin} onChange={setOrigin} options={[{ value: '', label: '全部' }, ...data.meta.vocab.origins.map(o => ({ value: o, label: originName(o) }))]} />
-        <Select label="細類型" value={genre} onChange={setGenre} options={[{ value: '', label: '全部' }, ...data.meta.vocab.genres.map(g => ({ value: g, label: g }))]} />
-        <Select label="主題" value={theme} onChange={setTheme} options={[{ value: '', label: '全部' }, ...data.meta.vocab.themes.flatMap(g => g.themes.map(t => ({ value: t, label: t })))]} />
-        <Select label="首次上榜" value={year} onChange={setYear} options={[{ value: '', label: '全部' }, ...years.map(y => ({ value: y, label: y }))]} />
-        <Select label="排序" value={sort} onChange={setSort} options={Object.entries(SORTS).map(([k, v]) => ({ value: k, label: v.label }))} />
-        <button onClick={download}>下載 CSV</button>
-      </PageHead>
       <div className="scroll-x">
         <table>
           <thead><tr><th>#</th><th>作品</th><th>產地</th><th>細類型</th><th>首次上榜</th><th>{inPeriod ? '期間積分' : '積分'}</th><th>{inPeriod ? '期間在榜' : '在榜天數'}</th><th>最佳</th><th>最長連續</th>{!inPeriod && <th>週榜週數</th>}</tr></thead>
@@ -104,6 +110,32 @@ export default function Titles() {
         <span>{p} / {pages}</span>
         <button disabled={p >= pages} onClick={() => setPage(String(p + 1))}>下一頁</button>
       </div>
+    </>
+  )
+  return (
+    <>
+      <PageHead title={inPeriod ? `${period.label}排行` : '歷年排行'}
+        note={inPeriod ? `${period.from} 至 ${period.to}（${period.idx.length} 個有資料的日子）上過日榜的 ${rows.length} 部；積分、天數、最佳名次、最長連續都只算這段期間`
+          : `${rows.length} 部（搜尋片名、英文名、別名、演員）`}>
+        <CatToggle />
+        <PeriodPicker daily={data.daily} value={periodRaw} onChange={pickPeriod} label="上榜期間" />
+        <label className="select"><span>搜尋</span><input value={q} onChange={e => { setQ(e.target.value) }} placeholder="片名或演員" /></label>
+        <Select label="產地" value={origin} onChange={setOrigin} options={[{ value: '', label: '全部' }, ...data.meta.vocab.origins.map(o => ({ value: o, label: originName(o) }))]} />
+        <button className={moreOn ? 'on' : ''} aria-expanded={more || moreOn} onClick={() => setMore(!(more || moreOn))}>
+          更多篩選{moreCount ? `（${moreCount}）` : ''} {more || moreOn ? '▴' : '▾'}
+        </button>
+        {(more || moreOn) && <>
+          <Select label="細類型" value={genre} onChange={setGenre} options={[{ value: '', label: '全部' }, ...data.meta.vocab.genres.map(g => ({ value: g, label: g }))]} />
+          <Select label="主題" value={theme} onChange={setTheme} options={[{ value: '', label: '全部' }, ...data.meta.vocab.themes.flatMap(g => g.themes.map(t => ({ value: t, label: t })))]} />
+          <Select label="首次上榜" value={year} onChange={setYear} options={[{ value: '', label: '全部' }, ...years.map(y => ({ value: y, label: y }))]} />
+        </>}
+        <Select label="排序" value={sort} onChange={setSort} options={Object.entries(SORTS).map(([k, v]) => ({ value: k, label: v.label }))} />
+        <button onClick={download}>下載 CSV</button>
+      </PageHead>
+      {inPeriod ? <Tabs tabs={[
+        { key: 'top', label: 'Top 20 橫條圖', content: bars },
+        { key: 'table', label: '完整表格', content: tableView },
+      ]} /> : tableView}
     </>
   )
 }
