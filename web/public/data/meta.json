@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T14:16:12",
+  "generated_at": "2026-12-08T14:35:07",
   "first": "2021-04-05",
   "through": "2026-12-07",
   "weekly_through": "2026-11-29",
@@ -16,7 +16,7 @@
     "US"
   ],
   "counts": {
-    "tv": 892,
+    "tv": 893,
     "film": 1624
   },
   "missing": [],
@@ -210,7 +210,7 @@
     "matched": 413
   },
   "coverage": {
-    "tv": 857,
+    "tv": 858,
     "film": 1566
   }
 }
