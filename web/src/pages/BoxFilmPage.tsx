@@ -1,6 +1,6 @@
 // 院線票房・單片頁（2026-12-08）：一部片每週怎麼賣。沒指定片時是找片頁。
 // 走勢（週票房，對照「一般片」照同週次中位數跌）→ 院數與院均 → 逐週明細
-// 資料：boxoffice_films.json（逐週）、boxoffice_weekly.json（口碑基準 bench）。週末票房不在週公告裡，不做（2026-12-08 使用者決定）
+// 資料：boxoffice_films.json（逐週）、boxoffice_weekly.json（跌幅基準 bench）。週末票房不在週公告裡，不做（2026-12-08 使用者決定）
 import { useMemo, useState } from 'react'
 import { useData } from '../data/load'
 import type { BoxFilmDetail, BoxOffice } from '../data/types'

@@ -8,12 +8,14 @@
 .kpis .up, .box .up { color: var(--accent); }
 .kpis .down { color: var(--ink2); }
 .box-week td small { font-size: 11px; }
-.wom span { font-size: 12px; white-space: nowrap; }
-.wom .wom-good { color: var(--accent); }
-.wom .wom-bad { color: var(--ink2); }
-.wom .wom-flat { color: var(--muted); }
+.wom-good { color: var(--accent); font-weight: 600; }
+.wom-bad { color: var(--ink2); font-weight: 600; }
 .new-films { display: grid; gap: 4px; font-size: 14px; margin: 4px 0; }
 .market-table .bar-cell { position: relative; min-width: 220px; }
 .market-table .bar-cell i { position: absolute; left: 0; top: 22%; height: 56%; background: var(--accent-tint); border-radius: 2px; }
 .market-table .bar-cell span { position: relative; padding-left: 6px; font-variant-numeric: tabular-nums; }
 .market-table tr.pandemic td { background: var(--paper-raised); }
+
+/* 片名旁的新上映／重映標記（2026-12-08） */
+.flag { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--rule); border-radius: 3px; font-size: 11px; color: var(--ink2); white-space: nowrap; vertical-align: 1px; }
+.flag-new { border-color: var(--accent); color: var(--accent); }

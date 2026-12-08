@@ -293,6 +293,7 @@ python scripts/check_web_data.py
 - 2026-12-07 院線本週、市場大盤頁新增：`weeks[].tickets`（當週票數）、`prev_total`（上一週大盤，上週缺為 null）、`ly_total`（差 52 週的去年同週，缺為 null）、`new`（上映第 1、2 週且上週不在週表的新片）；`top[].tickets`、`prev_amount`、`prev_theaters`（上週沒有為 null）；`year`／`month` 的 `tickets`（票數加總＝觀影人次；補回的上映當週沒有票數，所以略低）；`bench`（口碑基準：`median` 是上映第 k 週比上週金額變化的中位數，2023 年起、k ≥ 3、前一週 ≥ `min_prev`，`max_week` 週起併一組；`n` 是筆數，少於 20 筆的週次不列）。
 - 2026-12-07 檔期、產地與國片頁新增：`series`（每個有資料的週，舊到新：`week`、`total` 大盤、`films` 上映片數、`new` 這週是第一筆的片數〔只算 2017-10-02 以後上映的〕、`top1` 冠軍片名）；`films`（2017-10-02 以後上映、累計 ≥ `film_min`〔千萬〕的片：`name`、`country`、`group`、`release`、`total` 累計、`weeks` 有票房的週數，依累計排序；口碑與長尾頁另有 `peak` 最高週金額、`peak_week` 那週週一〔上映後第一個完整週起算〕、`next` 下一週比最高週的變化、`multiple` 累計 ÷ 最高週，最高週前後碰到缺週時四個都是 null）。
 - 2026-12-08 單片頁：`films`、近幾週 `top`／`new` 加 `id`（`片名|上映日|國別` 的 sha1 前 8 碼，有單片頁才有）。另出 `boxoffice_films.json`：`through`、`missing_weeks`、`films`（id → `name`、`country`、`group`、`release`、`total`、`aliases`、`full_run`、`peak`／`peak_week`／`next`／`multiple`、`weeks`＝每列 `[週一, 週票房, 票數, 院數, 上映第幾週, 累計, 當週名次, 是否補回的上映當週]`）；收單片清單的片加近幾週 Top 10 與新片。
+- 2026-12-08 近幾週 `top` 每筆加 `rerun`（重映）、`new`（本週新上映，重映不算）；`new` 清單也排除重映。
 - `check_web_data.py` 第 5 項驗收：各年、各月國別加總＝總額，各月加總＝該年，全部加總＝週表，資料截止週＝週表最新一週。
 
 ## 資料限制（畫面上要讓讀者知道）

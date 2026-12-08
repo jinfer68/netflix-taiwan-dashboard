@@ -197,6 +197,8 @@ export interface Meta {
 export interface BoxEntry {
   rank: number
   id?: string               // 有單片頁時才有
+  rerun?: boolean           // 重映（build_web_data.py 的 rerun）
+  new?: boolean             // 本週新上映
   name: string
   country: string           // 全國票房網登記的國別（中華民國＝國片）
   group: string             // 產地類型代號（TW、US、JP、KR、CN＝華語、other）
@@ -248,7 +250,7 @@ export interface BoxOffice {
   through: { week_start: string; week_end: string }
   missing_weeks: string[]
   groups: string[]
-  bench: { from: string; min_prev: number; max_week: number; median: Record<string, number>; n: Record<string, number> }   // 口碑基準：上映第 k 週比上週的金額變化中位數
+  bench: { from: string; min_prev: number; max_week: number; median: Record<string, number>; n: Record<string, number> }   // 跌幅比一般基準：上映第 k 週比上週的金額變化中位數
   series: { week: string[]; total: number[]; films: number[]; new: number[]; top1: string[] }   // 每個有資料的週（舊到新）：大盤、上映片數、新片數、冠軍
   films: BoxFilm[]          // 2017-10-02 以後上映、累計 ≥ film_min 的片，依總票房排序
   film_min: number

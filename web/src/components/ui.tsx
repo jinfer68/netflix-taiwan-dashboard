@@ -22,7 +22,7 @@ export const NAV: { zone: string; ask: string; items: { path: string; label: str
 export const BOX_NAV: typeof NAV = [
   { zone: '院線票房', ask: '電影院這週賣得怎樣、市場在變大還是變小', items: [
     { path: '/boxoffice', label: '本週' }, { path: '/boxoffice/market', label: '市場大盤' },
-    { path: '/boxoffice/season', label: '檔期' }, { path: '/boxoffice/origins', label: '產地與國片' }, { path: '/boxoffice/legs', label: '口碑與長尾' },
+    { path: '/boxoffice/season', label: '檔期' }, { path: '/boxoffice/origins', label: '產地與國片' }, { path: '/boxoffice/legs', label: '長尾與跌幅' },
     { path: '/boxoffice/film', label: '單片走勢' },
     { path: '/theatrical', label: '院線到串流' }] },
 ]

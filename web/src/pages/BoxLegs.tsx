@@ -1,4 +1,4 @@
-// 院線票房・口碑與長尾（2026-12-07）：一部片是靠首週衝出來，還是靠口碑慢慢賣。
+// 院線票房・長尾與跌幅（2026-12-07；12-08 改名，不叫「口碑」）：一部片是靠首週衝出來，還是慢慢賣。
 // 長尾倍數＝累計 ÷ 最高週；隔週跌幅＝最高週的下一週比它掉多少（口徑見 build_web_data.py 的 legs）。
 // 散布圖（x＝最高週、y＝倍數）→ 長尾最好／掉最快 → 各產地中位數
 import { useMemo } from 'react'
@@ -69,7 +69,7 @@ export default function BoxLegs() {
   const head = <thead><tr><th>#</th><th>片名</th><th>產地</th><th>上映</th><th className="num">最高週</th><th className="num">隔週</th><th className="num">累計</th><th className="num">長尾倍數</th></tr></thead>
   return (
     <>
-      <PageHead title="口碑與長尾" note="靠首週衝出來，還是靠口碑慢慢賣？長尾倍數＝累計 ÷ 最高的那一週，倍數越大代表賣得越久。">
+      <PageHead title="長尾與跌幅" note="靠首週衝出來，還是賣得久？長尾倍數＝累計 ÷ 最高的那一週，倍數越大代表賣得越久。">
         <Select label="上映年" value={from} onChange={setFrom} options={years.map(y => ({ value: y, label: `${y} 年起` }))} />
         <Select label="產地" value={group} onChange={setGroup} options={[{ value: '', label: '全部' }, ...box.groups.map(g => ({ value: g, label: label(g) }))]} />
         <Select label="最高週至少" value={minRaw} onChange={setMin} options={[[1e7, '1000 萬'], [2e7, '2000 萬'], [5e7, '5000 萬'], [1e8, '1 億']].map(([v, l]) => ({ value: String(v), label: String(l) }))} />
@@ -84,13 +84,13 @@ export default function BoxLegs() {
         { key: 'map', label: '分布圖', content: <>
           <div className="chart-head">
             <h2>最高週 × 長尾倍數</h2>
-            <DownloadCsv name={`院線口碑與長尾-${from}起`} header={['片名', '產地', '上映', '最高週', '最高週那週', '隔週變化', '累計', '長尾倍數']}
+            <DownloadCsv name={`院線長尾與跌幅-${from}起`} header={['片名', '產地', '上映', '最高週', '最高週那週', '隔週變化', '累計', '長尾倍數']}
               rows={shown.map(f => [f.name, label(f.group), f.release, f.peak, f.peak_week, f.next, f.total, f.multiple])} />
           </div>
           <ScatterChart points={points} xMin={xMin} xMax={xMax} yMin={1} yMax={yMax} xTicks={xTicks} yTicks={yTicks}
             xFmt={v => money(Math.round(10 ** v))} yFmt={v => `${v} 倍`} label="各片最高週與長尾倍數" xLabel="最高週票房（對數）" yLabel="長尾倍數" height={300} />
           <div className="legend">{box.groups.filter(g => shown.some(f => f.group === g)).map(g => <span key={g} className="key"><i style={{ background: groupColor(g), height: 8, width: 8, borderRadius: 4 }} />{label(g)}</span>)}</div>
-          <p className="muted small">右上＝首週強又賣得久；左上＝小規模起步、靠口碑長賣；右下＝首週衝高後很快掉。滑鼠移到點上看片名；倍數超過 {yMax} 的畫在頂端。</p>
+          <p className="muted small">右上＝首週強又賣得久；左上＝小規模起步、慢慢長賣；右下＝首週衝高後很快掉。滑鼠移到點上看片名；倍數超過 {yMax} 的畫在頂端。</p>
         </> },
         { key: 'long', label: '長尾最好', content: (
           <Limit n={15} items={long}>{rows => <div className="scroll-x"><table className="box">{head}<tbody>{rows.map(row)}</tbody></table></div>}</Limit>
