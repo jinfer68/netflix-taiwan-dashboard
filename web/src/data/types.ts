@@ -210,7 +210,12 @@ export interface BoxEntry {
   prev_theaters: number | null
 }
 
-export interface BoxFilm { name: string; country: string; group: string; release: string; total: number; weeks: number }
+export interface BoxFilm {
+  name: string; country: string; group: string; release: string; total: number; weeks: number
+  peak: number | null; peak_week: string | null   // 最高週金額與那週週一（上映後第一個完整週起算；碰到缺週為 null）
+  next: number | null                             // 最高週的下一週比它的變化
+  multiple: number | null                         // 累計 ÷ 最高週
+}
 
 export interface BoxNew { name: string; country: string; group: string; release: string; amount: number; theaters: number | null; week_no: number | null }
 
