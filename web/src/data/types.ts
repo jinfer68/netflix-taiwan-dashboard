@@ -196,6 +196,7 @@ export interface Meta {
 // 台灣院線週報（boxoffice_weekly.json，全國電影票房統計資訊網每週票房公告）
 export interface BoxEntry {
   rank: number
+  id?: string               // 有單片頁時才有
   name: string
   country: string           // 全國票房網登記的國別（中華民國＝國片）
   group: string             // 產地類型代號（TW、US、JP、KR、CN＝華語、other）
@@ -211,13 +212,14 @@ export interface BoxEntry {
 }
 
 export interface BoxFilm {
+  id: string                                      // 單片頁代號（boxoffice_films.json 的 key）
   name: string; country: string; group: string; release: string; total: number; weeks: number
   peak: number | null; peak_week: string | null   // 最高週金額與那週週一（上映後第一個完整週起算；碰到缺週為 null）
   next: number | null                             // 最高週的下一週比它的變化
   multiple: number | null                         // 累計 ÷ 最高週
 }
 
-export interface BoxNew { name: string; country: string; group: string; release: string; amount: number; theaters: number | null; week_no: number | null }
+export interface BoxNew { id?: string; name: string; country: string; group: string; release: string; amount: number; theaters: number | null; week_no: number | null }
 
 export interface BoxWeek {
   week_start: string
@@ -294,3 +296,12 @@ export interface OverseasTitle {
   max_countries: number; best: Record<string, number>; global: { lang: string; rank: number; week: string } | null; tw_best: number | null
 }
 export interface Overseas { through: string | null; first_week: string | null; neighbors: string[]; titles: OverseasTitle[]; by_year: Record<string, { titles: number; title_weeks: number }> }
+
+/** 單片頁（boxoffice_films.json）：weeks 每列＝[週一, 週票房, 票數, 院數, 上映第幾週, 累計, 當週名次, 是否補回的上映當週] */
+export type BoxFilmWeek = [string, number, number, number | null, number | null, number, number | null, 0 | 1]
+export interface BoxFilmDetail {
+  name: string; country: string; group: string; release: string; total: number; aliases: string[]; full_run: boolean
+  peak: number | null; peak_week: string | null; next: number | null; multiple: number | null
+  weeks: BoxFilmWeek[]
+}
+export interface BoxFilms { through: { week_start: string; week_end: string }; missing_weeks: string[]; films: Record<string, BoxFilmDetail> }

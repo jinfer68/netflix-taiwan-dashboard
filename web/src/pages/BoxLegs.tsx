@@ -7,7 +7,7 @@ import type { BoxFilm } from '../data/types'
 import { groupColor, groupLabel } from '../data/design'
 import { Limit, PageHead, Select, Status, Tabs } from '../components/ui'
 import { DownloadCsv, ScatterChart } from '../components/charts'
-import { useQueryParam } from '../router'
+import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
 import './box.css'
 
@@ -51,13 +51,13 @@ export default function BoxLegs() {
   const yMax = Math.min(Y_CAP, Math.max(4, Math.ceil(Math.max(...shown.map(f => f.multiple), 0))))
   const yTicks = [1, 2, 3, 4, 6, 8, 10].filter(v => v <= yMax)
   const points = shown.map(f => ({ key: f.name + f.release, x: lg(f.peak), y: Math.min(yMax, f.multiple), color: groupColor(f.group),
-    label: `${f.name}（${f.release.slice(0, 4)}）最高週 ${money(f.peak)}、累計 ${money(f.total)}、${f.multiple.toFixed(1)} 倍` }))
+    href: href('/boxoffice/film', { id: f.id }), label: `${f.name}（${f.release.slice(0, 4)}）最高週 ${money(f.peak)}、累計 ${money(f.total)}、${f.multiple.toFixed(1)} 倍` }))
   const long = [...shown].sort((a, b) => b.multiple - a.multiple)
   const fast = shown.filter(f => f.next != null).sort((a, b) => (a.next ?? 0) - (b.next ?? 0))
   const row = (f: Legs, i: number) => (
     <tr key={f.name + f.release}>
       <td>{i + 1}</td>
-      <td className="name">{f.name}</td>
+      <td className="name"><a href={href('/boxoffice/film', { id: f.id })}>{f.name}</a></td>
       <td><span className="group-tag" style={{ background: groupColor(f.group) }}>{label(f.group)}</span></td>
       <td>{f.release}</td>
       <td className="num">{money(f.peak)}</td>

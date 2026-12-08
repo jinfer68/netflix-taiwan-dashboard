@@ -5,7 +5,7 @@ import type { BoxFilm, BoxPeriods } from '../data/types'
 import { groupColor, groupLabel } from '../data/design'
 import { Limit, PageHead, Select, Status, Tabs } from '../components/ui'
 import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
-import { useQueryParam } from '../router'
+import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
 
 const md = (d: string) => d.slice(5).replace('-', '/')
@@ -175,7 +175,7 @@ function Bars({ films, groups, metric, setMetric }: { films: BoxFilm[]; groups: 
       <h3>歷來最賣的片</h3>
       <Limit n={10} items={films}>{rows => (
         <ol className="compact cols-3">
-          {rows.map(f => <li key={f.name + f.release}>{f.name} <span className="muted">{label(f.group)}・{f.release.slice(0, 4)}・{money(f.total)}</span></li>)}
+          {rows.map(f => <li key={f.name + f.release}><a href={href('/boxoffice/film', { id: f.id })}>{f.name}</a> <span className="muted">{label(f.group)}・{f.release.slice(0, 4)}・{money(f.total)}</span></li>)}
         </ol>
       )}</Limit>
     </>

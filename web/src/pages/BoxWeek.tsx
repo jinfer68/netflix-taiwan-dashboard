@@ -5,7 +5,7 @@ import { useData } from '../data/load'
 import type { BoxEntry, BoxOffice } from '../data/types'
 import { groupColor } from '../data/design'
 import { PageHead, Select, Status } from '../components/ui'
-import { useQueryParam } from '../router'
+import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
 import './box.css'
 
@@ -68,7 +68,7 @@ export default function BoxWeek() {
               return (
                 <tr key={e.rank}>
                   <td>{e.rank}</td>
-                  <td className="name">{e.name}</td>
+                  <td className="name">{e.id ? <a href={href('/boxoffice/film', { id: e.id })}>{e.name}</a> : e.name}</td>
                   <td><span className="group-tag" style={{ background: groupColor(e.group) }}>{e.country}</span></td>
                   <td className="num">{money(e.amount)}{e.derived && <sup>＊</sup>}</td>
                   <td className={`num ${ch == null ? 'muted' : ch >= 0 ? 'up' : ''}`}>{ch == null ? (e.week_no != null && e.week_no <= 2 ? '新片' : '—') : pctText(ch)}</td>
@@ -97,7 +97,7 @@ export default function BoxWeek() {
       {week.new.length === 0
         ? <p className="muted small">這週公告沒有新片。週間上映的片，上映當週常要等下一週公告才補得回來，所以最新一週的新片可能還沒出現。</p>
         : <p className="new-films">{week.new.map(n => (
-            <span key={n.name + n.release}><span className="group-tag" style={{ background: groupColor(n.group) }}>{n.country}</span> {n.name}
+            <span key={n.name + n.release}><span className="group-tag" style={{ background: groupColor(n.group) }}>{n.country}</span> {n.id ? <a href={href('/boxoffice/film', { id: n.id })}>{n.name}</a> : n.name}
               <span className="muted"> {md(n.release)} 上映・{money(n.amount)}{n.theaters ? `・${n.theaters} 院` : ''}</span></span>
           ))}</p>}
 
