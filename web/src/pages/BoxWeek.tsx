@@ -1,0 +1,107 @@
+// 院線票房・本週（2026-12-07）：給發行、戲院、片商看的週報。大盤四格數字（比上週、比去年同週、人次）→ Top 10（比上週、院數、院均、口碑）→ 新片
+// 口碑＝這部片這週比上週掉多少，跟「同樣上映第幾週」的片的中位數比（基準 2023 年起，build_web_data.py 的 bench）
+// 資料：boxoffice_weekly.json
+import { useData } from '../data/load'
+import type { BoxEntry, BoxOffice } from '../data/types'
+import { groupColor } from '../data/design'
+import { PageHead, Select, Status } from '../components/ui'
+import { useQueryParam } from '../router'
+import { fmtMoney as money } from '../data/select'
+import './box.css'
+
+const md = (d: string) => d.slice(5).replace('-', '/')
+const pctText = (r: number) => `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(Math.round(r * 100))}%`
+const ratio = (a: number, b: number | null | undefined) => (b ? a / b - 1 : null)
+const MARGIN = 0.15   // 比同週次中位數好或差 15 個百分點以上才標
+
+/** 口碑：這週變化跟同週次中位數比；第 1、2 週（第 1 週常不滿 7 天）、上週沒資料、補回的上映當週都不判 */
+function wordOfMouth(e: BoxEntry, bench: BoxOffice['bench']) {
+  if (!e.week_no || e.week_no < 3 || !e.prev_amount || e.prev_amount < bench.min_prev || e.derived) return null
+  const med = bench.median[String(Math.min(e.week_no, bench.max_week))]
+  if (med == null) return null
+  const ch = e.amount / e.prev_amount - 1
+  const diff = ch - med
+  return { med, diff, tag: diff >= MARGIN ? 'good' : diff <= -MARGIN ? 'bad' : 'flat' } as const
+}
+
+function Delta({ r, label }: { r: number | null; label: string }) {
+  if (r == null) return <span className="muted">{label}：缺</span>
+  return <span className={r >= 0 ? 'up' : 'down'}>{label} {pctText(r)}</span>
+}
+
+export default function BoxWeek() {
+  const { data, error } = useData('boxoffice_weekly')
+  const [weekParam, setWeek] = useQueryParam('week', '')
+  if (!data) return <Status error={error} />
+  const box = data.boxoffice_weekly
+  const week = box.weeks.find(w => w.week_start === weekParam) ?? box.weeks[0]
+  const latest = week === box.weeks[0]
+  const top1 = week.top[0]
+  const topShare = top1 ? top1.amount / week.total : 0
+  return (
+    <>
+      <PageHead title={`院線本週 ${md(week.week_start)}–${md(week.week_end)}`}
+        note={<>全國電影院一週（週一到週日）票房。{latest ? `最新一週，國家影視聽中心每週一公告上一週。` : ''}</>}>
+        <Select label="週次" value={week.week_start} onChange={setWeek}
+          options={box.weeks.map(w => ({ value: w.week_start, label: `${w.week_start} – ${md(w.week_end)}` }))} />
+      </PageHead>
+
+      <div className="kpis">
+        <div><span>本週大盤</span><b>NT$ {money(week.total)}</b>
+          <small><Delta r={ratio(week.total, week.prev_total)} label="比上週" /> <Delta r={ratio(week.total, week.ly_total)} label="比去年同週" /></small></div>
+        <div><span>觀影人次</span><b>{money(week.tickets)}</b><small className="muted">平均票價 {week.tickets ? Math.round(week.total / week.tickets) : '—'} 元</small></div>
+        <div><span>上映片數</span><b>{week.films} 部</b><small className="muted">新片 {week.new.length} 部</small></div>
+        {top1 && <div><span>冠軍</span><b className="kpi-name">{top1.name}</b><small className="muted">拿走大盤 {Math.round(topShare * 100)}%</small></div>}
+      </div>
+
+      <div className="scroll-x">
+        <table className="box box-week">
+          <thead>
+            <tr><th>名次</th><th>片名</th><th>國別</th><th className="num">週票房</th><th className="num">比上週</th>
+              <th className="num">院數</th><th className="num">院均</th><th className="num">累計</th><th className="num">第幾週</th><th>口碑</th></tr>
+          </thead>
+          <tbody>
+            {week.top.map(e => {
+              const ch = ratio(e.amount, e.prev_amount)
+              const wom = wordOfMouth(e, box.bench)
+              const dTh = e.theaters != null && e.prev_theaters != null ? e.theaters - e.prev_theaters : null
+              return (
+                <tr key={e.rank}>
+                  <td>{e.rank}</td>
+                  <td className="name">{e.name}</td>
+                  <td><span className="group-tag" style={{ background: groupColor(e.group) }}>{e.country}</span></td>
+                  <td className="num">{money(e.amount)}{e.derived && <sup>＊</sup>}</td>
+                  <td className={`num ${ch == null ? 'muted' : ch >= 0 ? 'up' : ''}`}>{ch == null ? (e.week_no != null && e.week_no <= 2 ? '新片' : '—') : pctText(ch)}</td>
+                  <td className="num">{e.theaters ?? <span className="muted">缺</span>}
+                    {dTh ? <small className="muted"> {dTh > 0 ? '+' : '−'}{Math.abs(dTh)}</small> : null}</td>
+                  <td className="num">{e.theaters ? money(Math.round(e.amount / e.theaters)) : <span className="muted">缺</span>}</td>
+                  <td className="num">{money(e.cum_amount)}</td>
+                  <td className="num">{e.week_no ?? <span className="muted">缺</span>}</td>
+                  <td className="wom">{wom == null ? <span className="muted">—</span>
+                    : <span className={`wom-${wom.tag}`} title={`同樣第 ${e.week_no} 週的片，一般比上週 ${pctText(wom.med)}`}>
+                        {wom.tag === 'good' ? '比一般撐得住' : wom.tag === 'bad' ? '掉得比一般快' : '一般'}</span>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small table-note">
+        院均＝週票房 ÷ 上映院數，看排片多寡以外的吸客力。口碑＝這週比上週的變化，跟 {box.bench.from.slice(0, 4)} 年起「同樣上映第幾週」的片的中位數比，
+        好或差 {Math.round(MARGIN * 100)} 個百分點以上才標（第 3 週起才判：第 1 週多半不滿 7 天；上週不到 {money(box.bench.min_prev)} 的片不判）。
+        一般水準：{Object.entries(box.bench.median).map(([k, v]) => `第 ${k}${Number(k) === box.bench.max_week ? ' 週起' : ' 週'} ${pctText(v)}`).join('、')}。
+        {week.top.some(e => e.derived) && '＊ 上映當週由下一週的官方累計相減補回，沒有院數。'}
+      </p>
+
+      <h2>新片</h2>
+      {week.new.length === 0
+        ? <p className="muted small">這週公告沒有新片。週間上映的片，上映當週常要等下一週公告才補得回來，所以最新一週的新片可能還沒出現。</p>
+        : <p className="new-films">{week.new.map(n => (
+            <span key={n.name + n.release}><span className="group-tag" style={{ background: groupColor(n.group) }}>{n.country}</span> {n.name}
+              <span className="muted"> {md(n.release)} 上映・{money(n.amount)}{n.theaters ? `・${n.theaters} 院` : ''}</span></span>
+          ))}</p>}
+
+      <p className="source small">資料來源：{box.source}。週票房加總會略低於累計：累計含事後補報，週表不回補。</p>
+    </>
+  )
+}

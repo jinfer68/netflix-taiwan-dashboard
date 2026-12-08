@@ -13,3 +13,7 @@
 .ratio-up { color: var(--accent); }
 .ratio-down { color: var(--muted); }
 .share-delta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 13px; }
+/* 條上放不下字的細色塊，在條下方列出（色點＋名稱＋數字） */
+.share-rest { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; font-size: 12px; color: var(--ink2); }
+.share-rest span { display: inline-flex; align-items: center; gap: 4px; }
+.share-rest i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }

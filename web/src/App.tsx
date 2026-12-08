@@ -11,6 +11,9 @@ import TitlePage from './pages/TitlePage'
 import About from './pages/About'
 import BoxOfficeWeekly from './pages/BoxOfficeWeekly'
 import Theatrical from './pages/Theatrical'
+import BoxWeek from './pages/BoxWeek'
+import BoxMarket from './pages/BoxMarket'
+import BoxSeason from './pages/BoxSeason'
 import Records from './pages/Records'
 import Compare from './pages/Compare'
 import Supply from './pages/Supply'
@@ -28,7 +31,10 @@ function Page({ path }: { path: string }) {
     case '/genres': return <Genres />
     case '/titles': return <Titles />
     case '/about': return <About />
-    case '/boxoffice': return <BoxOfficeWeekly />
+    case '/boxoffice': return <BoxWeek />
+    case '/boxoffice/market': return <BoxMarket />
+    case '/boxoffice/season': return <BoxSeason />
+    case '/boxoffice/origins': return <BoxOfficeWeekly />
     case '/theatrical': return <Theatrical />
     case '/records': return <Records />
     case '/compare': return <Compare />

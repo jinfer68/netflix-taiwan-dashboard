@@ -290,6 +290,8 @@ python scripts/check_web_data.py
 - `cum_amount`：到這週為止的官方累計（含事後補報，所以週票房加總會略低於累計）。
 - `week_no`：上映第幾週，依日曆算（上映日所在的週＝1）；重映沿用原登記的上映日，所以數字可能很大。
 - `year`、`month`：陣列與 `keys` 對齊。`total`＝那期各週週票房加總；`by_group` 各類加總＝`total`；`weeks` 有資料的週數，`missing` 缺的週數。**`weeks` 是 0 的期間占比為空（圖上留白）**；有缺週但不是整段都缺的，照算但要標示不完整。第一年（2017，10 月起）與最新一年不是全年。
+- 2026-12-07 院線本週、市場大盤頁新增：`weeks[].tickets`（當週票數）、`prev_total`（上一週大盤，上週缺為 null）、`ly_total`（差 52 週的去年同週，缺為 null）、`new`（上映第 1、2 週且上週不在週表的新片）；`top[].tickets`、`prev_amount`、`prev_theaters`（上週沒有為 null）；`year`／`month` 的 `tickets`（票數加總＝觀影人次；補回的上映當週沒有票數，所以略低）；`bench`（口碑基準：`median` 是上映第 k 週比上週金額變化的中位數，2023 年起、k ≥ 3、前一週 ≥ `min_prev`，`max_week` 週起併一組；`n` 是筆數，少於 20 筆的週次不列）。
+- 2026-12-07 檔期、產地與國片頁新增：`series`（每個有資料的週，舊到新：`week`、`total` 大盤、`films` 上映片數、`new` 這週是第一筆的片數〔只算 2017-10-02 以後上映的〕、`top1` 冠軍片名）；`films`（2017-10-02 以後上映、累計 ≥ `film_min`〔千萬〕的片：`name`、`country`、`group`、`release`、`total` 累計、`weeks` 有票房的週數，依累計排序）。
 - `check_web_data.py` 第 5 項驗收：各年、各月國別加總＝總額，各月加總＝該年，全部加總＝週表，資料截止週＝週表最新一週。
 
 ## 資料限制（畫面上要讓讀者知道）

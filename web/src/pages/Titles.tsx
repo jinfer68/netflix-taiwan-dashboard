@@ -69,7 +69,7 @@ export default function Titles() {
   }
   return (
     <>
-      <PageHead title={inPeriod ? `${period.label}排行` : '作品搜尋'}
+      <PageHead title={inPeriod ? `${period.label}排行` : '歷年排行'}
         note={inPeriod ? `${period.from} 至 ${period.to}（${period.idx.length} 個有資料的日子）上過日榜的 ${rows.length} 部；積分、天數、最佳名次、最長連續都只算這段期間`
           : `${rows.length} 部（搜尋片名、英文名、別名、演員）`}>
         <CatToggle />

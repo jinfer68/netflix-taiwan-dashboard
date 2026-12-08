@@ -53,12 +53,17 @@ export default function TitlePage({ id }: { id: string }) {
         {poster && <img className="poster-lg" src={poster} alt="" />}
         <div>
           <p><GroupTag group={t.group} cat={t.type} /></p>
-          <p className="stats-line">
-            累計 <b>{t.stats.score}</b> 分・在榜 <b>{t.stats.days}</b> 天・最佳第 <b>{t.stats.best ?? '—'}</b> 名
-            {t.stats.days_at_best > 1 ? `（${t.stats.days_at_best} 天）` : ''}・最長連續 {t.stats.streak} 天
-            {peerRank > 0 ? `・${originName(t.origin)}${CAT_LABEL[t.type]}累計第 ${peerRank} 名` : ''}
-            {genrePeer && genrePeer.rank > 0 ? `・${genrePeer.genre}${CAT_LABEL[t.type]}第 ${genrePeer.rank} 名（共 ${genrePeer.total} 部）` : ''}
-          </p>
+          {/* 原本一長行用「・」串起來，數字埋在字裡；改成四格大數字，排名另起一行（2026-12-07 設計檢視） */}
+          <div className="stat-tiles">
+            <div><b>{t.stats.score}</b><span>累計積分</span></div>
+            <div><b>{t.stats.days}</b><span>在榜天數</span></div>
+            <div><b>{t.stats.best != null ? `第 ${t.stats.best} 名` : '—'}</b><span>最佳名次{t.stats.days_at_best > 1 ? `（${t.stats.days_at_best} 天）` : ''}</span></div>
+            <div><b>{t.stats.streak} 天</b><span>最長連續在榜</span></div>
+          </div>
+          {(peerRank > 0 || (genrePeer && genrePeer.rank > 0)) && <p className="stats-rank">
+            {[peerRank > 0 ? `${originName(t.origin)}${CAT_LABEL[t.type]}累計第 ${peerRank} 名` : '',
+              genrePeer && genrePeer.rank > 0 ? `${genrePeer.genre}${CAT_LABEL[t.type]}第 ${genrePeer.rank} 名（共 ${genrePeer.total} 部）` : ''].filter(Boolean).join('・')}
+          </p>}
           <dl className="facts-grid">
             {facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
@@ -84,7 +89,7 @@ export default function TitlePage({ id }: { id: string }) {
               <div><dt>檔期</dt><dd>{m.runs} 段{m.comeback ? `；回榜最好第 ${m.comeback.best} 名（${m.comeback.start} 起 ${m.comeback.days} 天）` : ''}</dd></div>
             </dl>
             {sims.length > 0 && (
-              <p><a href={href('/compare', { ids: [t.id, ...sims.map(x => x.id)].join(',') })}>跟成績接近的作品比較 →</a></p>
+              <p><a href={href('/compare', { ids: [t.id, ...sims.map(x => x.id)].join(',') })}>跟成績接近的作品對照上榜曲線 →</a></p>
             )}
             {sims.length > 0 && (
               <p>成績接近：{sims.map((x, i) => <span key={x.id}>{i ? '、' : ''}<TitleLink id={x.id} name={titleName(x)} cat={x.type} /> <span className="muted small">{x.stats.score} 分・{x.stats.days} 天</span></span>)}</p>

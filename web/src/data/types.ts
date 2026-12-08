@@ -205,19 +205,31 @@ export interface BoxEntry {
   theaters: number | null   // 上映院數；補回的上映當週沒有，為 null
   week_no: number | null    // 上映第幾週（依日曆，上映日所在的週＝1）
   derived: boolean          // 這週是由累計相減補回的上映當週
+  tickets: number           // 當週票數
+  prev_amount: number | null    // 上一週金額（上週沒上映或上週缺資料為 null）
+  prev_theaters: number | null
 }
+
+export interface BoxFilm { name: string; country: string; group: string; release: string; total: number; weeks: number }
+
+export interface BoxNew { name: string; country: string; group: string; release: string; amount: number; theaters: number | null; week_no: number | null }
 
 export interface BoxWeek {
   week_start: string
   week_end: string
   total: number
+  tickets: number
+  prev_total: number | null   // 上一週大盤（上週缺資料為 null）
+  ly_total: number | null     // 去年同一週（差 52 週）大盤
   films: number
+  new: BoxNew[]               // 新片：上映第 1、2 週且上週不在週表
   top: BoxEntry[]
 }
 
 export interface BoxPeriods {
   keys: string[]
   total: number[]
+  tickets: number[]         // 觀影人次（週票數加總）
   weeks: number[]           // 有資料的週數
   missing: number[]         // 缺的週數
   by_group: Record<string, number[]>
@@ -229,6 +241,10 @@ export interface BoxOffice {
   through: { week_start: string; week_end: string }
   missing_weeks: string[]
   groups: string[]
+  bench: { from: string; min_prev: number; max_week: number; median: Record<string, number>; n: Record<string, number> }   // 口碑基準：上映第 k 週比上週的金額變化中位數
+  series: { week: string[]; total: number[]; films: number[]; new: number[]; top1: string[] }   // 每個有資料的週（舊到新）：大盤、上映片數、新片數、冠軍
+  films: BoxFilm[]          // 2017-10-02 以後上映、累計 ≥ film_min 的片，依總票房排序
+  film_min: number
   weeks: BoxWeek[]          // 新到舊
   year: BoxPeriods
   month: BoxPeriods

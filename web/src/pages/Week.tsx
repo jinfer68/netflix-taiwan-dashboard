@@ -51,6 +51,7 @@ export default function Week() {
             ))}
           </tbody>
         </table>
+        <p className="muted small table-note">累計週數＝上台灣週榜幾週；全球榜＝同週 Netflix 全球英語／非英語榜名次；進前十國家數＝全球有幾國週榜前十有它；{meta.neighbors.map(originName).join('、')}欄＝在該國週榜第幾名（空白＝沒上榜）。</p>
       </div> },
         { key: 'global', label: '全球熱門、台灣沒上榜', content: notInTw.length === 0 ? <p className="muted">這週全球榜上的作品台灣都有上榜。</p> : (
         <div className="scroll-x"><table>

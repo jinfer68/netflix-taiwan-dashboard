@@ -12,3 +12,7 @@
 .today-table .title .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
 .today-table .change { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .today-table .change.up, .today-table .change.new { color: var(--accent); }
+/* 海報縮圖：觀眾多半認海報不認片名（2026-12-07 設計檢視）。28×42，列高不變，1440×900 仍一眼看完 */
+.today-table .thumb { width: 34px; padding-right: 0; }
+.today-table .thumb img, .today-table .thumb span { display: block; width: 28px; height: 42px; object-fit: cover; border-radius: 3px; background: var(--rule); }
+.today-headline { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: -2px 0 8px; font-size: 13px; color: var(--ink2); }

@@ -1,4 +1,4 @@
-// 作品對照：2–4 部作品從各自首次上榜那天對齊，疊在一起比名次走勢（網址 #/compare?ids=t0477,t1575）
+// 上榜曲線對照（2026-12-07 由「作品比較」改名）：2–4 部作品從各自首次上榜那天對齊，疊在一起比名次走勢（網址 #/compare?ids=t0477,t1575）
 // 找作品（2026-11-30 使用者：原本只能打字很難查）：用類別、產地類型、上榜期間、排序按鈕篩出候選清單，按「加入」就好
 import { useMemo, useState } from 'react'
 import { useData } from '../data/load'
@@ -19,9 +19,10 @@ const DAYS = 60
 export default function Compare() {
   const [idsRaw, setIds] = useQueryParam('ids', '')
   const [q, setQ] = useState('')
+  const [allChips, setAllChips] = useState(false)
   const [ctype, setCtype] = useQueryParam('ctype', '')
   const [cgroup, setCgroup] = useQueryParam('cgroup', '')
-  const [csort, setCsort] = useQueryParam('csort', 'score')
+  const [csort, setCsort] = useQueryParam('csort', 'recent')   // 預設最近在榜：多數人想比的是正在追的作品（2026-12-07）
   const [periodRaw, setPeriod] = usePeriodParam('all')
   const { data, error } = useData('titles', 'daily')
   const ids = idsRaw.split(',').filter(x => /^t\d{4}$/.test(x)).slice(0, MAX)
@@ -52,7 +53,10 @@ export default function Compare() {
   const maxDays = Math.max(1, ...picked.map(t => t.stats.days))
   const finderEl = (
       <section className="finder">
-      <h2>找作品{ids.length >= MAX ? `（已選滿 ${MAX} 部，先移除一部才能再加）` : `（已選 ${ids.length}／${MAX} 部）`}</h2>
+      <h2>{ids.length >= MAX ? `已選滿 ${MAX} 部，先移除一部才能再加` : ids.length ? `再加一部（已選 ${ids.length}／${MAX} 部）` : '先挑要對照的作品'}</h2>
+      {/* 搜尋框放第一個、放大（2026-12-07 使用者：現在有點難找片） */}
+      <input className="finder-search" value={q} onChange={e => setQ(e.target.value)} autoFocus={ids.length === 0}
+        placeholder="輸入片名、英文名或演員，例如：魷魚遊戲、孔劉" aria-label="搜尋作品" />
       <div className="controls">
         <div className="toggle" role="group" aria-label="類別">
           {([['', '全部'], ['tv', CAT_LABEL.tv], ['film', CAT_LABEL.film]] as const).map(([v, l]) => (
@@ -60,21 +64,19 @@ export default function Compare() {
           ))}
         </div>
         <PeriodPicker daily={data.daily} value={periodRaw} onChange={setPeriod} label="上榜期間" />
-        <label className="select"><span>搜尋</span>
-          <input id="compare-search" value={q} onChange={e => setQ(e.target.value)} placeholder="片名、英文名或演員" />
-        </label>
       </div>
       <div className="chips" role="group" aria-label="產地類型">
         <button className={!cgroup ? 'on' : ''} onClick={() => setCgroup('')}>全部產地</button>
-        {finder.groups.map(g => (
+        {(allChips ? finder.groups : finder.groups.slice(0, 9)).map(g => (   // 產地按鈕先列前 9 個，太多會把清單擠到下面
           <button key={g} className={cgroup === g ? 'on' : ''} onClick={() => setCgroup(cgroup === g ? '' : g)}>
             <i style={{ background: groupColor(g) }} />{groupLabel(g, (ctype || 'film') as Cat)}
           </button>
         ))}
+        {finder.groups.length > 9 && <button onClick={() => setAllChips(!allChips)}>{allChips ? '收起' : `更多產地（${finder.groups.length - 9}）`}</button>}
       </div>
       <div className="chips" role="group" aria-label="排序">
         <span className="muted small">排序</span>
-        {([['score', '積分'], ['days', '在榜天數'], ['best', '最佳名次'], ['recent', '最近在榜']] as const).map(([v, l]) => (
+        {([['recent', '最近在榜'], ['score', '積分'], ['days', '在榜天數'], ['best', '最佳名次']] as const).map(([v, l]) => (
           <button key={v} className={csort === v ? 'on' : ''} onClick={() => setCsort(v)}>{l}</button>
         ))}
       </div>
@@ -104,9 +106,9 @@ export default function Compare() {
   )
   return (
     <>
-      <PageHead title="作品比較" note={`最多 ${MAX} 部，各自從第一次上榜那天算第 1 天，看誰衝得高、撐得久。節目和電影可以混著比。`} />
+      <PageHead title="上榜曲線對照" note={`挑 2–${MAX} 部作品，把各自第一次上榜那天對齊成第 1 天，疊在一起看誰衝得高、撐得久。節目和電影可以混著比。`} />
       {picked.length === 0 && finderEl}
-      {picked.length === 0 ? <p className="muted">還沒選作品。從上面的清單按「加入」，或在作品頁點「跟成績接近的作品對照」。</p> : (
+      {picked.length === 0 ? <p className="muted">還沒選作品。從上面的清單按「加入」，或在作品頁點「跟成績接近的作品對照上榜曲線」。</p> : (
         <>
           <div className="scroll-x">
             <table>

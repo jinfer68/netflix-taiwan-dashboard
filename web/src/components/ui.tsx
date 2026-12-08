@@ -1,5 +1,6 @@
 // 共用元件（陽春樣式；設計定案後只換 styles.css 與這裡的標記，資料邏輯不動）
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { alignNumbers } from './numAlign'
 import { href, useQueryParam, useRoute } from '../router'
 import type { Cat } from '../data/types'
 import { CAT_LABEL } from '../data/select'
@@ -9,32 +10,68 @@ import { SITE_NAME, groupColor, groupLabel } from '../data/design'
 export const NAV: { zone: string; ask: string; items: { path: string; label: string }[] }[] = [
   { zone: '現在在看什麼', ask: '這幾天大家在 Netflix 看什麼', items: [
     { path: '/', label: '今日' }, { path: '/recent', label: '近期走勢' }, { path: '/week', label: '週榜對照' }] },
-  { zone: '找作品', ask: '某部作品的成績、跟誰比', items: [
-    { path: '/titles', label: '作品搜尋' }, { path: '/compare', label: '作品比較' }, { path: '/records', label: '爆款紀錄' }] },
+  // 2026-12-07 使用者：「作品搜尋」其實是排行、不該叫搜尋；「作品比較」名字看不出功能 → 改名、大類改叫排行與紀錄
+  { zone: '排行與紀錄', ask: '哪些作品最紅、誰撐得久', items: [
+    { path: '/titles', label: '歷年排行' }, { path: '/records', label: '爆款紀錄' }, { path: '/compare', label: '上榜曲線對照' }] },
   { zone: '看趨勢', ask: '幾年下來什麼變了', items: [
     { path: '/trends', label: '產地趨勢' }, { path: '/genres', label: '類型分布' }, { path: '/supply', label: '哪類撐得久' },
     { path: '/overseas', label: '台劇出海' }, { path: '/release', label: '上架時機與原創' }] },
-  { zone: '院線票房', ask: '電影院賣得怎樣、多久上串流', items: [
-    { path: '/boxoffice', label: '台灣院線週報' }, { path: '/theatrical', label: '院線到串流' }] },
 ]
+
+// 院線票房（2026-12-07 使用者：院線不該是串流榜底下的小欄位，改成平行的大分頁；讀者偏發行、戲院、片商）
+export const BOX_NAV: typeof NAV = [
+  { zone: '院線票房', ask: '電影院這週賣得怎樣、市場在變大還是變小', items: [
+    { path: '/boxoffice', label: '本週' }, { path: '/boxoffice/market', label: '市場大盤' },
+    { path: '/boxoffice/season', label: '檔期' }, { path: '/boxoffice/origins', label: '產地與國片' },
+    { path: '/theatrical', label: '院線到串流' }] },
+]
+
+const SECTIONS = [
+  { key: 'stream', label: 'Netflix 串流榜', home: '/', nav: NAV },
+  { key: 'box', label: '台灣院線票房', home: '/boxoffice', nav: BOX_NAV },
+] as const
+
+function sectionOf(path: string) {
+  return path.startsWith('/boxoffice') || path === '/theatrical' ? SECTIONS[1] : SECTIONS[0]
+}
 
 function zoneOf(path: string) {
   if (path.startsWith('/title/')) return NAV[1]
-  return NAV.find(g => g.items.some(it => it.path === path))
+  return [...NAV, ...BOX_NAV].find(g => g.items.some(it => it.path === path))
 }
 
 export function Layout({ children }: { children: ReactNode }) {
   const { path, query } = useRoute()
   const type = query.get('type')
   const current = zoneOf(path)
+  const section = sectionOf(path)
+  const credit = section.key === 'box'
+    ? '資料：全國電影票房統計資訊網（國家影視聽中心每週票房公告）。'
+    : '資料：Netflix 台灣每日 Top 10、Netflix 官方週榜；作品資料來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.'
   const link = (p: string) => href(p, { type })
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {   // 表格內容會隨篩選、分頁籤改變，所以盯著 main 的變動重新判斷數字欄
+    const el = mainRef.current
+    if (!el) return
+    let raf = 0
+    const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => alignNumbers(el)) }
+    run()
+    const mo = new MutationObserver(run)
+    mo.observe(el, { childList: true, subtree: true, characterData: true })
+    return () => { mo.disconnect(); cancelAnimationFrame(raf) }
+  }, [])
   return (
     <div className="app">
       <aside className="sidebar">
         <a className="brand" href={href('/')}>{SITE_NAME}</a>
+        <nav className="sections" aria-label="資料">
+          {SECTIONS.map(sc => (
+            <a key={sc.key} href={href(sc.home)} className={sc === section ? 'on' : ''} aria-current={sc === section ? 'page' : undefined}>{sc.label}</a>
+          ))}
+        </nav>
         <nav className="zones" aria-label="大類">
-          {NAV.map(g => {
-            const open = g === current
+          {section.nav.map(g => {
+            const open = g === current || section.nav.length === 1
             return (
               <div className={`zone${open ? ' open' : ''}`} key={g.zone}>
                 <a className="zone-link" href={link(g.items[0].path)} aria-current={open ? 'true' : undefined}>
@@ -53,8 +90,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </nav>
         <a className={`about-link${path === '/about' ? ' active' : ''}`} href={href('/about')}>關於資料</a>
         <p className="site-credit">   {/* 來源標示放側邊欄底部，內容區不多佔一行（每頁一眼看完） */}
-          資料：Netflix 台灣每日 Top 10、Netflix 官方週榜；作品資料來自 TMDB。
-          This product uses the TMDB API but is not endorsed or certified by TMDB.
+          {credit}
         </p>
       </aside>
       {current && (   /* 手機：大類一排、子頁第二排 */
@@ -64,10 +100,9 @@ export function Layout({ children }: { children: ReactNode }) {
           ))}
         </nav>
       )}
-      <main>{children}</main>
+      <main ref={mainRef}>{children}</main>
       <footer className="site-footer">   {/* 手機才顯示（桌機在側邊欄底部） */}
-        資料：Netflix 台灣每日 Top 10、Netflix 官方週榜；作品資料來自 TMDB。
-        This product uses the TMDB API but is not endorsed or certified by TMDB.
+        {credit}
       </footer>
     </div>
   )

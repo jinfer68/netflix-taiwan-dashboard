@@ -1,9 +1,9 @@
-// 台灣院線週報：最新一週 Top 10（可切換近幾週）、各國別票房占比走勢（2017 起，缺的週留白）
+// 院線・產地與國片（2026-12-07；本週 Top 10 搬到 BoxWeek.tsx）：各國別票房占比走勢（2017 起，缺的週留白）、逐年數字、國片（每年前幾名、破億數）、爆款門檻（各產地每年第 1、第 10 名、破億片數）
 // 資料：boxoffice_weekly.json（build_web_data.py 的 build_boxoffice，口徑見 scripts/boxoffice_data.py）
 import { useData } from '../data/load'
-import type { BoxPeriods } from '../data/types'
+import type { BoxFilm, BoxPeriods } from '../data/types'
 import { groupColor, groupLabel } from '../data/design'
-import { PageHead, Select, Status, Tabs } from '../components/ui'
+import { Limit, PageHead, Select, Status, Tabs } from '../components/ui'
 import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
 import { useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
@@ -19,11 +19,10 @@ const label = (g: string) => (g === 'TW' ? '國片' : groupLabel(g, 'film'))
 
 export default function BoxOfficeWeekly() {
   const { data, error } = useData('boxoffice_weekly')
-  const [weekParam, setWeek] = useQueryParam('week', '')
   const [level, setLevel] = useQueryParam('level', 'year')
+  const [bar, setBar] = useQueryParam('bar', 'n100m')
   if (!data) return <Status error={error} />
   const box = data.boxoffice_weekly
-  const week = box.weeks.find(w => w.week_start === weekParam) ?? box.weeks[0]
   const lv = level === 'month' ? box.month : box.year
   // 有缺週但不是整段都缺的期間：占比照算，但標 * 並列出缺幾週（整段缺的已留白）
   const incomplete = lv.keys.map((k, i) => ({ k, n: lv.missing[i], ok: lv.weeks[i] > 0 })).filter(p => p.n && p.ok)
@@ -39,40 +38,9 @@ export default function BoxOfficeWeekly() {
   }
   return (
     <>
-      <PageHead title="台灣院線週報"
-        note={<>全國電影院每週（週一到週日）票房。資料到 {box.through.week_end}（{box.through.week_start} – {box.through.week_end} 那週）。</>}>
-        <Select label="週次" value={week.week_start} onChange={setWeek}
-          options={box.weeks.map(w => ({ value: w.week_start, label: `${w.week_start} – ${md(w.week_end)}` }))} />
-      </PageHead>
+      <PageHead title="產地與國片"
+        note={<>國片、美國、日本、韓國、華語片各拿走多少票房，各產地要賣多少才算爆款。資料到 {box.through.week_end}。</>} />
       <Tabs tabs={[
-        { key: 'week', label: '本週 Top 10', content: <>
-      <h2>{week.week_start} – {md(week.week_end)} 票房 Top 10</h2>
-      <p className="muted small">這週全國 {week.films} 部片上映，合計 NT$ {money(week.total)}。</p>
-      <div className="scroll-x">
-        <table className="box">
-          <thead>
-            <tr><th>名次</th><th>片名</th><th>國別</th><th className="num">當週金額</th><th className="num">累計</th>
-              <th className="num">上映院數</th><th className="num">上映第幾週</th></tr>
-          </thead>
-          <tbody>
-            {week.top.map(e => (
-              <tr key={e.rank}>
-                <td>{e.rank}</td>
-                <td className="name">{e.name}</td>
-                <td><span className="group-tag" style={{ background: groupColor(e.group) }}>{e.country}</span></td>
-                <td className="num">{money(e.amount)}{e.derived && <sup>＊</sup>}</td>
-                <td className="num">{money(e.cum_amount)}</td>
-                <td className="num">{e.theaters ?? <span className="muted">缺</span>}</td>
-                <td className="num">{e.week_no ?? <span className="muted">缺</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {week.top.some(e => e.derived) && (
-        <p className="muted small">＊ 上映當週：週表漏登週間上映的片，這週金額由下一週的官方累計減去當週金額補回，沒有上映院數。</p>
-      )}
-        </> },
         { key: 'share', label: '各國占比走勢', content: <>
       <div className="chart-head">
         <h2>各國電影票房占比（{level === 'month' ? '每月' : '每年'}）</h2>
@@ -117,10 +85,99 @@ export default function BoxOfficeWeekly() {
         「某年票房」＝那年各週的週票房加總（週依週一的日期歸年、歸月），會略低於官方年度公告：累計含事後補報，週表不回補。
       </p>
         </> },
+        { key: 'tw', label: '國片', content: <TwFilms films={box.films} year={box.year} min={box.film_min} /> },
+        { key: 'bar', label: '爆款門檻', content: <Bars films={box.films} groups={box.groups} metric={bar} setMetric={setBar} /> },
       ]} />
       <p className="source small">
         資料來源：{box.source}（{box.first_week} 起，資料到 {box.through.week_end}）。每週一補一週。
       </p>
+    </>
+  )
+}
+
+const relYears = (films: BoxFilm[]) => [...new Set(films.map(f => f.release.slice(0, 4)))].filter(y => y >= '2018').sort()
+
+/** 國片：每年國片票房與占比、破億／破千萬片數、前 5 名（依上映年） */
+function TwFilms({ films, year, min }: { films: BoxFilm[]; year: BoxPeriods; min: number }) {
+  const tw = films.filter(f => f.group === 'TW')
+  const years = relYears(films).reverse()
+  return (
+    <>
+      <div className="scroll-x">
+        <table className="box">
+          <thead><tr><th>年份</th><th className="num">國片票房</th><th className="num">占全年</th><th className="num">破億</th><th className="num">破千萬</th><th>那年上映的國片前 5 名</th></tr></thead>
+          <tbody>
+            {years.map(y => {
+              const i = year.keys.indexOf(y)
+              const list = tw.filter(f => f.release.startsWith(y))
+              return (
+                <tr key={y}>
+                  <td>{y}</td>
+                  <td className="num">{i >= 0 ? money(year.by_group.TW[i]) : '—'}</td>
+                  <td className="num">{i >= 0 && year.total[i] ? `${(year.by_group.TW[i] / year.total[i] * 100).toFixed(1)}%` : '—'}</td>
+                  <td className="num">{list.filter(f => f.total >= 1e8).length} 部</td>
+                  <td className="num">{list.length} 部</td>
+                  <td className="name small">{list.slice(0, 5).map(f => `${f.name}（${money(f.total)}）`).join('、') || <span className="muted">沒有破千萬的國片</span>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small table-note">國片票房、占全年依「週」歸年（那年各週國片的週票房加總）；破億、破千萬與前 5 名依「上映年」算單片累計（含跨年的票房），兩種口徑不同。
+        只列累計破 {money(min)} 的片；國片＝全國票房網登記國別為中華民國。最新一年還沒過完，片子也還在上映。</p>
+    </>
+  )
+}
+
+const BAR_METRICS: Record<string, string> = { n100m: '破億片數', top1: '第 1 名票房', top10: '第 10 名票房' }
+
+/** 爆款門檻：各產地每年（依上映年）破億片數、第 1 名、第 10 名票房 */
+function Bars({ films, groups, metric, setMetric }: { films: BoxFilm[]; groups: string[]; metric: string; setMetric: (v: string) => void }) {
+  const m = metric in BAR_METRICS ? metric : 'n100m'
+  const years = relYears(films)
+  const cell = (g: string, y: string) => {
+    const list = films.filter(f => f.group === g && f.release.startsWith(y))   // 已依總票房排序
+    if (m === 'n100m') return { v: list.filter(f => f.total >= 1e8).length, text: `${list.filter(f => f.total >= 1e8).length}`, tip: list.filter(f => f.total >= 1e8).map(f => f.name).join('、') }
+    const f = m === 'top1' ? list[0] : list[9]
+    return { v: f?.total ?? 0, text: f ? money(f.total) : '—', tip: f ? f.name : '不到 10 部破千萬' }
+  }
+  const all = groups.flatMap(g => years.map(y => cell(g, y).v))
+  const max = Math.max(1, ...all)
+  const lead = years[years.length - 1]
+  return (
+    <>
+      <div className="chart-head">
+        <h2>各產地每年的{BAR_METRICS[m]}（依上映年）</h2>
+        <div className="controls">
+          <Select label="看" value={m} onChange={setMetric} options={Object.entries(BAR_METRICS).map(([value, label]) => ({ value, label }))} />
+          <DownloadCsv name={`院線爆款門檻-${BAR_METRICS[m]}`} header={['產地', ...years]} rows={groups.map(g => [label(g), ...years.map(y => cell(g, y).v)])} />
+        </div>
+      </div>
+      <div className="scroll-x">
+        <table className="crosstab">
+          <thead><tr><th>產地</th>{years.map(y => <th key={y}>{y}</th>)}</tr></thead>
+          <tbody>
+            {groups.map(g => (
+              <tr key={g}>
+                <td className="name"><span className="group-tag" style={{ background: groupColor(g) }}>{label(g)}</span></td>
+                {years.map(y => {
+                  const c = cell(g, y)
+                  return <td key={y} title={c.tip} style={{ background: c.v ? `color-mix(in srgb, ${groupColor(g)} ${Math.round(6 + 50 * c.v / max)}%, transparent)` : undefined }}>{c.text}</td>
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small table-note">依上映年分組，算單片累計（含跨年票房）。第 10 名票房＝那個產地那年要擠進前 10 名需要的票房，看得出「中等成功」的門檻；
+        只列累計破千萬的片，不到 10 部就是「—」。滑鼠移到格子上看片名。{lead} 年還沒過完，片子也還在上映。2020–2022 疫情年。</p>
+      <h3>歷來最賣的片</h3>
+      <Limit n={10} items={films}>{rows => (
+        <ol className="compact cols-3">
+          {rows.map(f => <li key={f.name + f.release}>{f.name} <span className="muted">{label(f.group)}・{f.release.slice(0, 4)}・{money(f.total)}</span></li>)}
+        </ol>
+      )}</Limit>
     </>
   )
 }

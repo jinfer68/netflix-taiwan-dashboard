@@ -73,6 +73,7 @@ export default function Genres() {
       <p className="muted">快速篩選：<a href={href('/genres', { type: cat, origin: 'TW', period: periodRaw === SINCE ? null : periodRaw })}>台劇</a>・<a href={href('/genres', { type: cat, origin: 'KR', period: periodRaw === SINCE ? null : periodRaw })}>韓國</a>・<a href={href('/genres', { type: cat, origin: 'JP', form: '動畫', period: periodRaw === SINCE ? null : periodRaw })}>日本動畫</a></p>
       <Tabs tabs={[
         { key: 'table', label: '類型×產地', content: <>
+      <p className="muted small table-note">格內數字＝{metric === 'titles' ? '作品數（部）' : '積分（每天第 1 名 10 分、第 10 名 1 分，加總）'}；顏色越深越多。一部作品屬多個類型時每個類型都算一次，所以合計大於總數。</p>
       <Limit n={12} items={view.rows}>{rows => (
       <div className="scroll-x">
         <table className="crosstab">

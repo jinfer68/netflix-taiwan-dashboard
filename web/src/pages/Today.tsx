@@ -5,7 +5,7 @@ import { buildDay } from '../data/period'
 import { useQueryParam } from '../router'
 import { CATS } from '../data/types'
 import type { Cat, Meta, Today as TodayData } from '../data/types'
-import { CAT_LABEL, changeLabel, originName, titleName } from '../data/select'
+import { CAT_LABEL, changeLabel, originName, posterUrl, titleName } from '../data/select'
 import { GroupTag, PageHead, Status, Tabs, TitleLink } from '../components/ui'
 import { changeText, groupColor } from '../data/design'
 import { LengthBar, ShareBar } from '../components/ShareBar'
@@ -25,17 +25,20 @@ function Board({ today, cat, maxStreak, part, word }: { today: TodayData; cat: C
   return (
     <section className="board today-board">
       <h2>{CAT_LABEL[cat]}{part === 'top' ? ' Top 10' : ''}</h2>
+      {part === 'top' && <Headline today={today} cat={cat} />}
       {part === 'top' ? <div className="today-table-wrap">
         <table className="today-table">
-          <thead><tr><th>名次</th><th>作品</th><th>變化</th><th>連續在榜</th></tr></thead>
+          <thead><tr><th>名次</th><th colSpan={2}>作品</th><th>變化</th><th>連續在榜</th></tr></thead>
           <tbody>
             {block.top.map(r => {
               const t = today.titles[r.id]
-              const sub = [t && !(t.origin && t.group === t.origin) ? originName(t.origin) : '', t?.original ? 'Netflix 原創' : '',
+              const poster = posterUrl(t?.poster, 185)
+              const sub = [t && !(t.origin && t.group === t.origin) ? (t.origin ? originName(t.origin) : '產地未知') : '', t?.original ? 'Netflix 原創' : '',
                 r.days > r.streak ? `累計 ${r.days} 天` : ''].filter(Boolean).join('・')
               return (
                 <tr key={r.id}>
                   <td className="rank">{r.rank}</td>
+                  <td className="thumb">{poster ? <img src={poster} alt="" loading="lazy" /> : <span />}</td>
                   <td className="title">
                     <TitleLink id={r.id} name={name(r.id)} cat={cat} />
                     <span className="meta"><GroupTag group={t?.group} cat={cat} />{sub && <span className="muted">{sub}</span>}</span>
@@ -65,6 +68,23 @@ function Board({ today, cat, maxStreak, part, word }: { today: TodayData; cat: C
       </ol>
       </>}
     </section>
+  )
+}
+
+/** 榜單上方一行：今天最值得注意的變化（原本收在「焦點」分頁籤，觀眾第一眼看不到；2026-12-07 設計檢視） */
+function Headline({ today, cat }: { today: TodayData; cat: Cat }) {
+  const h = today[cat].highlights
+  const name = (id: string) => titleName(today.titles[id])
+  const items = [
+    h.new_top3.length > 0 && ['新上榜就進前三', h.new_top3.map(name).join('、')],
+    h.returning.length > 0 && ['重回榜單', h.returning.map(name).join('、')],
+    h.biggest_jump && ['上升最多', name(h.biggest_jump)],
+  ].filter(Boolean) as [string, string][]
+  if (!items.length) return null
+  return (
+    <p className="today-headline">
+      {items.map(([k, v]) => <span key={k}><span className="muted">{k}</span> {v}</span>)}
+    </p>
   )
 }
 

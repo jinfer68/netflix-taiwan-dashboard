@@ -1,0 +1,19 @@
+/* 院線票房（本週、市場大盤）；顏色來自 config/design.json，這裡不寫色碼 */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 24px; margin: 6px 0 16px; padding: 12px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.kpis > div { display: grid; gap: 2px; min-width: 0; }
+.kpis span { font-size: 12px; color: var(--muted); }
+.kpis b { font-weight: 400; font-size: 24px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.kpis b.kpi-name { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpis small { font-size: 12px; display: flex; flex-wrap: wrap; gap: 0 10px; }
+.kpis .up, .box .up { color: var(--accent); }
+.kpis .down { color: var(--ink2); }
+.box-week td small { font-size: 11px; }
+.wom span { font-size: 12px; white-space: nowrap; }
+.wom .wom-good { color: var(--accent); }
+.wom .wom-bad { color: var(--ink2); }
+.wom .wom-flat { color: var(--muted); }
+.new-films { display: grid; gap: 4px; font-size: 14px; margin: 4px 0; }
+.market-table .bar-cell { position: relative; min-width: 220px; }
+.market-table .bar-cell i { position: absolute; left: 0; top: 22%; height: 56%; background: var(--accent-tint); border-radius: 2px; }
+.market-table .bar-cell span { position: relative; padding-left: 6px; font-variant-numeric: tabular-nums; }
+.market-table tr.pandemic td { background: var(--paper-raised); }
