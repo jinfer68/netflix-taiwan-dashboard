@@ -48,14 +48,17 @@ export default function Trends() {
     .sort((a, b) => (d === 'group' ? byGroupOrder(a.k, b.k) : 0))  // 產地類型照固定順序
   const label = (k: string) => (d === 'group' ? groupLabel(k, cat) : d === 'origin' ? originName(k) : k)
   const color = (k: string) => (d === 'group' ? groupColor(k) : undefined)
-  const lines = values.slice(0, 8).map(v => ({ key: v.k, label: label(v.k), color: color(v.k), values: shareSeries(lv, cat, v.s) }))
+  const lines = values.map(v => ({ key: v.k, label: label(v.k), color: color(v.k), values: shareSeries(lv, cat, v.s) }))
   const top = Math.max(0.1, ...lines.flatMap(l => l.values.filter((x): x is number => x != null)))
   const yMax = Math.min(1, Math.ceil(top * 10) / 10)
   const yTicks = [0, yMax / 2, yMax]
   const months = Array.from({ length: 12 }, (_, i) => `${i + 1} 月`)
   const mBlock = monthLv[cat].dims[d]
-  const seasonLines = values.slice(0, 8).filter(v => mBlock[v.k])
+  const seasonLines = values.filter(v => mBlock[v.k])
     .map(v => ({ key: v.k, label: label(v.k), color: color(v.k), values: seasonality(monthLv, cat, mBlock[v.k]) }))
+  // 每張最多 8 條線，讓前 12／20 名完整顯示且不在同張圖重複用色。
+  const lineGroups = Array.from({ length: Math.ceil(lines.length / 8) }, (_, i) => lines.slice(i * 8, (i + 1) * 8))
+  const seasonGroups = Array.from({ length: Math.ceil(seasonLines.length / 8) }, (_, i) => seasonLines.slice(i * 8, (i + 1) * 8))
   const sTop = Math.max(0.1, ...seasonLines.flatMap(l => l.values.filter((x): x is number => x != null)))
   const sMax = Math.min(1, Math.ceil(sTop * 10) / 10)
   const last = lv.keys.length - 1
@@ -84,14 +87,20 @@ export default function Trends() {
         <DownloadCsv name={`趨勢-${cat}-${DIM_LABEL[d]}-${unitWord}`} header={[lvl === 'month' ? '月份' : lvl === 'quarter' ? '季' : '年份', ...lines.map(l => l.label)]}
           rows={linesToRows(lv.keys, lines)} />
       </div>
-      <LineChart label={`${DIM_LABEL[d]}名額佔比`} x={lv.keys} min={0} max={yMax} ticks={yTicks} fmt={pctFmt} lines={lines} />
+      {lineGroups.map((group, i) => <div key={group[0].key}>
+        {lineGroups.length > 1 && <p className="muted small">第 {i + 1} 組（{group.map(l => l.label).join('、')}）</p>}
+        <LineChart label={`${DIM_LABEL[d]}名額佔比，第 ${i + 1} 組`} x={lv.keys} min={0} max={yMax} ticks={yTicks} fmt={pctFmt} lines={group} />
+      </div>)}
         </> },
         { key: 'season', label: '季節', content: <>
       <div className="chart-head">
         <h2>季節曲線（各年同月平均）</h2>
         <DownloadCsv name={`季節曲線-${cat}-${DIM_LABEL[d]}`} header={['月份', ...seasonLines.map(l => l.label)]} rows={linesToRows(months, seasonLines)} />
       </div>
-      <LineChart label={`${DIM_LABEL[d]}的季節曲線`} x={months} min={0} max={sMax} ticks={[0, sMax / 2, sMax]} fmt={pctFmt} lines={seasonLines} />
+      {seasonGroups.map((group, i) => <div key={group[0].key}>
+        {seasonGroups.length > 1 && <p className="muted small">第 {i + 1} 組（{group.map(l => l.label).join('、')}）</p>}
+        <LineChart label={`${DIM_LABEL[d]}的季節曲線，第 ${i + 1} 組`} x={months} min={0} max={sMax} ticks={[0, sMax / 2, sMax]} fmt={pctFmt} lines={group} />
+      </div>)}
       <p className="muted small">每個月份取各年同月名額佔比的平均，缺資料的月份不算；看寒暑假、年底是否有固定變化。</p>
         </> },
         { key: 'table', label: `${unitWord.slice(1)}數字`, content: <>
