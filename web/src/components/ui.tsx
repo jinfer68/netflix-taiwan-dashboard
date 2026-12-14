@@ -15,7 +15,8 @@ export const NAV: { zone: string; ask: string; items: { path: string; label: str
     { path: '/titles', label: '歷年排行' }, { path: '/records', label: '爆款紀錄' }, { path: '/compare', label: '上榜曲線對照' }] },
   { zone: '看趨勢', ask: '幾年下來什麼變了', items: [
     { path: '/trends', label: '產地趨勢' }, { path: '/genres', label: '類型分布' }, { path: '/supply', label: '哪類撐得久' },
-    { path: '/overseas', label: '台劇出海' }, { path: '/release', label: '上架時機與原創' }] },
+    { path: '/overseas', label: '台劇出海' }, { path: '/release', label: '上架時機與原創' },
+    { path: '/viewtime', label: '觀看時間份量' }] },
 ]
 
 // 院線票房（2026-12-07 使用者：院線不該是串流榜底下的小欄位，改成平行的大分頁；讀者偏發行、戲院、片商）

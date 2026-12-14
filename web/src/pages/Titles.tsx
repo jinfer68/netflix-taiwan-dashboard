@@ -1,4 +1,5 @@
 // 作品資料庫：全部作品可篩選、排序、下載；選了期間（?period=）就變成那段期間的排行（積分、天數、最佳名次都只算期間內）
+// 2026-12-14：排序可選觀看次數／觀看時數指數（2023 年起、推算值；預設仍是積分，跟過去貼文一致）
 import { useMemo, useState } from 'react'
 import { useData } from '../data/load'
 import type { Stats, Title } from '../data/types'
@@ -9,24 +10,27 @@ import { CatToggle, GroupTag, PageHead, Select, Status, Tabs, TitleLink, useCat 
 import { LengthBar } from '../components/ShareBar'
 import { groupColor } from '../data/design'
 import { useQueryParam } from '../router'
+import { fmtIdx, periodStrength, STRENGTH_NOTE } from '../data/strength'
 
 const PAGE = 15   // 一頁一眼看完（2026-11-30）
-type Row = { t: Title; s: Pick<Stats, 'score' | 'days' | 'best' | 'streak'> }
+type Row = { t: Title; s: Pick<Stats, 'score' | 'days' | 'best' | 'streak'>; v: number | null; h: number | null }
 const SORTS: Record<string, { label: string; key: (r: Row) => number | string }> = {
   score: { label: '積分', key: r => -r.s.score },
   days: { label: '在榜天數', key: r => -r.s.days },
   best: { label: '最佳名次', key: r => r.s.best ?? 99 },
   streak: { label: '最長連續在榜', key: r => -r.s.streak },
+  views: { label: '觀看次數指數', key: r => -(r.v ?? -1) },
+  hours: { label: '觀看時數指數', key: r => -(r.h ?? -1) },
   first: { label: '首次上榜（新到舊）', key: r => -(Date.parse(r.t.first_seen ?? '1900-01-01')) },
   vote: { label: 'TMDB 評分', key: r => -((r.t.vote?.count ?? 0) >= 20 ? r.t.vote!.avg : 0) },
 }
 
 function toCsv(rows: Row[], from: string, to: string): string {
   const head = ['rank', 'id', 'type', 'zh', 'en', 'season', 'origin', 'form', 'genres', 'themes', 'original', 'first_seen',
-    'score', 'days', 'best', 'longest_streak', 'weeks', 'period_from', 'period_to']
+    'score', 'days', 'best', 'longest_streak', 'weeks', 'views_index', 'hours_index', 'period_from', 'period_to']
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  return [head.join(','), ...rows.map(({ t, s }, k) => [k + 1, t.id, t.type, t.zh, t.en, t.season, t.origin, t.form.join('/'), t.genres.join('/'),
-    t.themes.join('/'), t.original, t.first_seen, s.score, s.days, s.best, s.streak, t.stats.weeks, from, to].map(esc).join(','))].join('\n')
+  return [head.join(','), ...rows.map(({ t, s, v, h }, k) => [k + 1, t.id, t.type, t.zh, t.en, t.season, t.origin, t.form.join('/'), t.genres.join('/'),
+    t.themes.join('/'), t.original, t.first_seen, s.score, s.days, s.best, s.streak, t.stats.weeks, v, h, from, to].map(esc).join(','))].join('\n')
 }
 
 export default function Titles() {
@@ -40,19 +44,23 @@ export default function Titles() {
   const [page, setPage] = useQueryParam('page', '1')
   const [periodRaw, setPeriod] = usePeriodParam('all')
   const [more, setMore] = useState(false)
-  const { data, error } = useData('titles', 'meta', 'daily')
+  const { data, error } = useData('titles', 'meta', 'daily', 'strength')
   const period = useMemo(() => (data ? resolvePeriod(data.daily, periodRaw) : null), [data, periodRaw])
   const rows = useMemo(() => {
     if (!data || !period) return []
     const needle = q.trim().toLowerCase()
     const s = SORTS[sort] ?? SORTS.score
     const ps = period.unit === 'all' ? null : periodStats(data.daily, cat, period.idx)
+    const pv = period.unit === 'all' ? null : periodStrength(data.strength, cat, period.from, period.to)
     return data.titles
       .filter(t => t.type === cat && (!ps || ps.has(t.id))
         && (!needle || [t.zh, t.en, ...t.aliases, ...(t.cast ?? [])].some(x => x?.toLowerCase().includes(needle)))
         && (!origin || t.origin === origin) && (!genre || t.genres.includes(genre)) && (!theme || t.themes.includes(theme))
         && (!year || (t.stats.first ?? t.first_seen ?? '').startsWith(year)))
-      .map((t): Row => ({ t, s: ps ? ps.get(t.id)! : t.stats }))
+      .map((t): Row => {
+        const sv = pv ? pv.get(t.id) : { views: t.stats.views ?? null, hours: t.stats.hours ?? null }
+        return { t, s: ps ? ps.get(t.id)! : t.stats, v: sv?.views ?? null, h: sv?.hours ?? null }
+      })
       .sort((a, b) => { const x = s.key(a), y = s.key(b); return x < y ? -1 : x > y ? 1 : b.s.score - a.s.score })
   }, [data, period, cat, q, origin, genre, theme, year, sort])
   if (!data || !period) return <Status error={error} />
@@ -71,18 +79,20 @@ export default function Titles() {
     URL.revokeObjectURL(url)
   }
   const top = rows.slice(0, 20)
-  const topMax = Math.max(1, ...top.map(r => r.s.score))
+  const metric = (r: Row) => (sort === 'views' ? r.v ?? 0 : sort === 'hours' ? r.h ?? 0 : r.s.score)
+  const unit = sort === 'views' || sort === 'hours' ? '' : ' 分'
+  const topMax = Math.max(1, ...top.map(metric))
   const bars = (
     <div className="hbars">
-      {top.map(({ t, s }, k) => (
+      {top.map((r, k) => { const { t, s } = r; return (
         <div className="hbar" key={t.id}>
           <span className="muted n">{k + 1}</span>
           <span className="name"><TitleLink id={t.id} name={titleName(t)} cat={cat} />{t.original ? <span className="tag">N</span> : null}</span>
-          <span className="track"><i style={{ width: `${(s.score / topMax) * 100}%`, background: groupColor(t.group) }} /></span>
-          <b>{s.score} 分</b>
+          <span className="track"><i style={{ width: `${(metric(r) / topMax) * 100}%`, background: groupColor(t.group) }} /></span>
+          <b>{unit ? s.score : fmtIdx(metric(r))}{unit}</b>
           <span className="muted small">{s.days} 天・最佳第 {s.best ?? '—'}</span>
         </div>
-      ))}
+      ) })}
       {top.length === 0 && <p className="muted">這段期間沒有符合的作品</p>}
     </div>
   )
@@ -90,21 +100,22 @@ export default function Titles() {
     <>
       <div className="scroll-x">
         <table>
-          <thead><tr><th>#</th><th>作品</th><th>產地</th><th>細類型</th><th>首次上榜</th><th>{inPeriod ? '期間積分' : '積分'}</th><th>{inPeriod ? '期間在榜' : '在榜天數'}</th><th>最佳</th><th>最長連續</th>{!inPeriod && <th>週榜週數</th>}</tr></thead>
+          <thead><tr><th>#</th><th>作品</th><th>產地</th><th>細類型</th><th>首次上榜</th><th>{inPeriod ? '期間積分' : '積分'}</th><th>{inPeriod ? '期間在榜' : '在榜天數'}</th><th>最佳</th><th>最長連續</th>{!inPeriod && <th>週榜週數</th>}<th>觀看次數</th><th>觀看時數</th></tr></thead>
           <tbody>
-            {shown.map(({ t, s }, k) => (
+            {shown.map(({ t, s, v, h }, k) => (
               <tr key={t.id}>
                 <td className="muted">{(p - 1) * PAGE + k + 1}</td>
                 <td className="name"><TitleLink id={t.id} name={titleName(t)} cat={cat} />{t.original ? <span className="tag">N</span> : null}</td>
                 <td><GroupTag group={t.group} cat={cat} /> <span className="muted small">{t.group === t.origin ? '' : originName(t.origin)}</span></td>
                 <td className="muted">{t.genres.join('、')}</td>
                 <td>{t.stats.first ?? (t.first_seen ? t.first_seen : '只在週榜')}</td>
-                <td>{s.score}</td><td><LengthBar value={s.days} max={maxDays} color={groupColor(t.group)} unit="天" /></td><td>{s.best ?? '—'}</td><td>{s.streak ? `${s.streak} 天` : '—'}</td>{!inPeriod && <td>{t.stats.weeks ?? '—'}</td>}
+                <td>{s.score}</td><td><LengthBar value={s.days} max={maxDays} color={groupColor(t.group)} unit="天" /></td><td>{s.best ?? '—'}</td><td>{s.streak ? `${s.streak} 天` : '—'}</td>{!inPeriod && <td>{t.stats.weeks ?? '—'}</td>}<td>{fmtIdx(v)}</td><td>{v != null && h == null ? '片長缺' : fmtIdx(h)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {(sort === 'views' || sort === 'hours') && <p className="muted small">{STRENGTH_NOTE}</p>}
       <div className="pager">
         <button disabled={p <= 1} onClick={() => setPage(String(p - 1))}>上一頁</button>
         <span>{p} / {pages}</span>

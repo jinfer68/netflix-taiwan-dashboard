@@ -24,6 +24,7 @@ python scripts/check_web_data.py
 | `lifecycle.json` | 作品頁「跟同類比」：同類別、同產地類型作品首次上榜後 45 天的名次中位數與 25%／75% | 20 KB（2026-11-28） |
 | `records.json` | 爆款紀錄頁：最長霸榜、最快登頂、最強回榜、最長連續在榜（每類別各一張榜） | 300 KB（2026-11-28） |
 | `theatrical.json` | 「院線到串流」頁：票房級距 × 台灣榜表現、院線到上榜天數分布 | 3 KB（2026-11-28） |
+| `strength.json` | 觀看強度（推算，2023 年起）：每週每部作品 `[id, 觀看次數指數, 觀看時數指數]`（時數查不到片長為 `null`），附校正曲線 `params.{tv,film}.points／weekday／accuracy`；作品頁「觀看強度」、歷年排行排序、「觀看時間份量」頁用。`check_web_data.py` 第 8 項驗收 | 160 KB（2026-12-14） |
 
 首頁只需要 `today.json` 與 `meta.json`；`titles.json`、`daily.json` 等使用者進入長期資料庫或作品頁時再載入，`weekly.json`、`global.json` 在「上週對照」頁再載入，`trends.json` 在趨勢與類型頁載入。
 
@@ -98,6 +99,7 @@ python scripts/check_web_data.py
 | `streak` | 最長連續在榜天數（缺資料日會中斷） |
 | `first` / `last` | 第一次／最後一次在日榜的日期 |
 | `weeks` | 在台灣官方週榜的週數（對不到週榜時為 `null`） |
+| `views` / `hours` | 觀看次數指數／觀看時數指數合計（推算，2023 年起；2023 年起沒上過日榜為 `null`，時數有一週查不到片長也是 `null`）。算法見 `scripts/strength_model.py`、關於資料頁 |
 
 範例（影集）：
 

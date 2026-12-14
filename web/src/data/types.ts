@@ -12,6 +12,8 @@ export interface Stats {
   first: string | null
   last: string | null
   weeks: number | null
+  views?: number | null       // 觀看次數指數合計（2023 年起，strength.json）
+  hours?: number | null       // 觀看時數指數合計；片長查不到為 null
 }
 
 export interface Title {
@@ -307,3 +309,13 @@ export interface BoxFilmDetail {
   weeks: BoxFilmWeek[]
 }
 export interface BoxFilms { through: { week_start: string; week_end: string }; missing_weeks: string[]; films: Record<string, BoxFilmDetail> }
+
+/** 觀看強度（build_web_data.build_strength）：每週每部作品 [id, 觀看次數指數, 觀看時數指數（片長查不到為 null）]；
+ *  週是週一到週日，week＝週日。曲線與星期權重由 strength_model.py 用官方週榜校正 */
+export type StrengthRow = [string, number, number | null]
+export interface StrengthParams { points: number[]; weekday: number[]; accuracy: { train_weeks: number; test_weeks: number; linear_test: number; curve_train: number; curve_test: number } }
+export interface Strength {
+  from: string; through: string; unit: { views: string; hours: string }
+  params: Record<Cat, StrengthParams>
+  weeks: ({ week: string; complete: boolean } & Record<Cat, StrengthRow[]>)[]
+}

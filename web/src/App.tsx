@@ -21,6 +21,7 @@ import Compare from './pages/Compare'
 import Supply from './pages/Supply'
 import OverseasPage from './pages/Overseas'
 import Release from './pages/Release'
+import ViewTime from './pages/ViewTime'
 
 function Page({ path }: { path: string }) {
   const title = path.match(/^\/title\/(t\d{4})$/)
@@ -45,6 +46,7 @@ function Page({ path }: { path: string }) {
     case '/supply': return <Supply />
     case '/overseas': return <OverseasPage />
     case '/release': return <Release />
+    case '/viewtime': return <ViewTime />
     default: return <p className="status">找不到這個頁面。</p>
   }
 }

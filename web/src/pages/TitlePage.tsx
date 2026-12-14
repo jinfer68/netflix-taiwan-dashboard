@@ -1,15 +1,16 @@
-// 作品頁：基本資料、院線成績（有對到票房的電影）、日榜生命曲線、各季對照、同類排名、週榜與全球表現
+// 作品頁：基本資料、院線成績（有對到票房的電影）、觀看強度、日榜生命曲線、各季對照、同類排名、週榜與全球表現
 import { useData } from '../data/load'
 import { CAT_LABEL, fmtGap, fmtMoney, originName, posterUrl, titleName } from '../data/select'
 import { fmtViews, groupColor, groupLabel } from '../data/design'
 import { alignedCurves, genrePeerRank, lifeCurve, lifeRanks } from '../data/calc'
 import { href } from '../router'
+import { STRENGTH_NOTE, fmtIdx, titleWeeks } from '../data/strength'
 import { DownloadCsv, LineChart, linesToRows } from '../components/charts'
 import { GroupTag, Limit, PageHead, Status, Tabs, TitleLink } from '../components/ui'
 import '../components/sharebar.css'
 
 export default function TitlePage({ id }: { id: string }) {
-  const { data, error } = useData('titles', 'daily', 'weekly', 'lifecycle')
+  const { data, error } = useData('titles', 'daily', 'weekly', 'lifecycle', 'strength')
   if (!data) return <Status error={error} />
   const t = data.titles.find(x => x.id === id)
   if (!t) return <p className="status">找不到作品 {id}。</p>
@@ -114,6 +115,38 @@ export default function TitlePage({ id }: { id: string }) {
           </p>
         </>
       ) },
+        { key: 'strength', label: '觀看強度', content: t.stats.views != null && (() => {
+        // 2026-12-14：官方排名用觀看次數（時數 ÷ 已上架片長），週播劇片長逐週變大，次數會被壓低；兩條線並排看
+        const ws = titleWeeks(data.strength, t.type, t.id)
+        const peak = ws.reduce((a, w) => (w.views > a.views ? w : a), ws[0])
+        const maxV = Math.max(...ws.map(w => w.views))
+        const maxH = Math.max(0, ...ws.map(w => w.hours ?? 0))
+        const lines = [
+          { key: 'views', label: '觀看次數', color: 'var(--ink2)', values: ws.map(w => (w.views / maxV) * 100) },
+          ...(maxH > 0 ? [{ key: 'hours', label: '觀看時數', color: groupColor(t.group), values: ws.map(w => (w.hours == null ? null : (w.hours / maxH) * 100)) }] : []),
+        ]
+        const x = ws.map(w => w.week.slice(5))
+        return (
+          <>
+            <div className="stat-tiles">
+              <div><b>{fmtIdx(t.stats.views)}</b><span>觀看次數指數</span></div>
+              <div><b>{t.stats.hours == null ? '片長缺' : fmtIdx(t.stats.hours)}</b><span>觀看時數指數</span></div>
+              <div><b>{peak ? peak.week.slice(5) : '—'}</b><span>最強的一週（週日）</span></div>
+              <div><b>{ws.length} 週</b><span>2023 年起有上日榜的週</span></div>
+            </div>
+            {ws.length > 1 && <>
+              <div className="chart-head">
+                <h2>每週觀看次數與觀看時數（各自最高那週＝100）</h2>
+                <DownloadCsv name={`${t.id}-觀看強度`} header={['週（週日）', '觀看次數指數', '觀看時數指數']}
+                  rows={ws.map(w => [w.week, w.views, w.hours])} />
+              </div>
+              <LineChart label={`${titleName(t)} 每週觀看次數與時數`} x={x} min={0} max={100} ticks={[0, 25, 50, 75, 100]}
+                fmt={v => String(v)} lines={lines} height={180} />
+            </>}
+            <p className="muted small">{STRENGTH_NOTE} 兩條線分開走（時數往上、次數往下）通常是週播：已上架集數越多，同樣的觀看時間換到的次數越少。</p>
+          </>
+        )
+      })() },
         { key: 'daily', label: '每日名次', content: life.dates.length > 0 && (
         <>
           <div className="chart-head">
