@@ -13,6 +13,7 @@ import { useQueryParam } from '../router'
 import { fmtIdx, periodStrength, STRENGTH_NOTE } from '../data/strength'
 
 const PAGE = 15   // 一頁一眼看完（2026-11-30）
+const BARS = 20   // 橫條圖一頁 20 名，可往後翻（2026-12-15 使用者要求）
 type Row = { t: Title; s: Pick<Stats, 'score' | 'days' | 'best' | 'streak'>; v: number | null; h: number | null }
 const SORTS: Record<string, { label: string; key: (r: Row) => number | string }> = {
   score: { label: '積分', key: r => -r.s.score },
@@ -33,6 +34,19 @@ function toCsv(rows: Row[], from: string, to: string): string {
     t.themes.join('/'), t.original, t.first_seen, s.score, s.days, s.best, s.streak, t.stats.weeks, v, h, from, to].map(esc).join(','))].join('\n')
 }
 
+/** 上一頁／下一頁，中間的選單可直接跳到某段名次 */
+function Pager({ page, size, total, onChange }: { page: number; size: number; total: number; onChange: (p: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / size))
+  return (
+    <div className="pager">
+      <button disabled={page <= 1} onClick={() => onChange(page - 1)}>上一頁</button>
+      <Select label="名次" value={String(page)} onChange={v => onChange(Number(v))}
+        options={Array.from({ length: pages }, (_, i) => ({ value: String(i + 1), label: `第 ${i * size + 1}–${Math.min(total, (i + 1) * size)} 名` }))} />
+      <button disabled={page >= pages} onClick={() => onChange(page + 1)}>下一頁</button>
+    </div>
+  )
+}
+
 export default function Titles() {
   const [cat] = useCat()
   const [q, setQ] = useQueryParam('q', '')
@@ -42,6 +56,7 @@ export default function Titles() {
   const [year, setYear] = useQueryParam('year', '')
   const [sort, setSort] = useQueryParam('sort', 'score')
   const [page, setPage] = useQueryParam('page', '1')
+  const [barPage, setBarPage] = useQueryParam('bars', '1')     // 橫條圖一頁筆數和表格不同，頁碼分開記
   const [periodRaw, setPeriod] = usePeriodParam('all')
   const [more, setMore] = useState(false)
   const { data, error } = useData('titles', 'meta', 'daily', 'strength')
@@ -65,7 +80,9 @@ export default function Titles() {
   }, [data, period, cat, q, origin, genre, theme, year, sort])
   if (!data || !period) return <Status error={error} />
   const inPeriod = period.unit !== 'all'
-  const pickPeriod = (v: string) => { setPeriod(v); setPage('1') }
+  // 換條件就回到第 1 頁
+  const reset = (set: (v: string) => void) => (v: string) => { set(v); setPage('1'); setBarPage('1') }
+  const pickPeriod = reset(setPeriod)
   const pages = Math.max(1, Math.ceil(rows.length / PAGE))
   const p = Math.min(pages, Math.max(1, Number(page) || 1))     // 篩選後頁數變少時不會停在空白頁
   const shown = rows.slice((p - 1) * PAGE, p * PAGE)
@@ -78,23 +95,28 @@ export default function Titles() {
     Object.assign(document.createElement('a'), { href: url, download: `netflix-tw-${cat}${inPeriod ? `-${period.from}_${period.to}` : ''}.csv` }).click()
     URL.revokeObjectURL(url)
   }
-  const top = rows.slice(0, 20)
+  const bp = Math.min(Math.max(1, Math.ceil(rows.length / BARS)), Math.max(1, Number(barPage) || 1))
+  const top = rows.slice((bp - 1) * BARS, bp * BARS)
   const metric = (r: Row) => (sort === 'views' ? r.v ?? 0 : sort === 'hours' ? r.h ?? 0 : r.s.score)
   const unit = sort === 'views' || sort === 'hours' ? '' : ' 分'
-  const topMax = Math.max(1, ...top.map(metric))
+  const topMax = Math.max(1, ...rows.map(metric))     // 每一頁都跟全部的最大值比，翻頁後條長仍可對照
+  const barText = (r: Row) => (unit ? `${r.s.score}${unit}` : sort === 'hours' && r.v != null && r.h == null ? '片長缺' : fmtIdx(sort === 'hours' ? r.h : r.v))
   const bars = (
+    <>
     <div className="hbars">
       {top.map((r, k) => { const { t, s } = r; return (
         <div className="hbar" key={t.id}>
-          <span className="muted n">{k + 1}</span>
+          <span className="muted n">{(bp - 1) * BARS + k + 1}</span>
           <span className="name"><TitleLink id={t.id} name={titleName(t)} cat={cat} />{t.original ? <span className="tag">N</span> : null}</span>
           <span className="track"><i style={{ width: `${(metric(r) / topMax) * 100}%`, background: groupColor(t.group) }} /></span>
-          <b>{unit ? s.score : fmtIdx(metric(r))}{unit}</b>
+          <b>{barText(r)}</b>
           <span className="muted small">{s.days} 天・最佳第 {s.best ?? '—'}</span>
         </div>
       ) })}
       {top.length === 0 && <p className="muted">這段期間沒有符合的作品</p>}
     </div>
+    {rows.length > BARS && <Pager page={bp} size={BARS} total={rows.length} onChange={n => setBarPage(String(n))} />}
+    </>
   )
   const tableView = (
     <>
@@ -116,11 +138,7 @@ export default function Titles() {
         </table>
       </div>
       {(sort === 'views' || sort === 'hours') && <p className="muted small">{STRENGTH_NOTE}</p>}
-      <div className="pager">
-        <button disabled={p <= 1} onClick={() => setPage(String(p - 1))}>上一頁</button>
-        <span>{p} / {pages}</span>
-        <button disabled={p >= pages} onClick={() => setPage(String(p + 1))}>下一頁</button>
-      </div>
+      {rows.length > PAGE && <Pager page={p} size={PAGE} total={rows.length} onChange={n => setPage(String(n))} />}
     </>
   )
   return (
@@ -130,21 +148,21 @@ export default function Titles() {
           : `${rows.length} 部（搜尋片名、英文名、別名、演員）`}>
         <CatToggle />
         <PeriodPicker daily={data.daily} value={periodRaw} onChange={pickPeriod} label="上榜期間" />
-        <label className="select"><span>搜尋</span><input value={q} onChange={e => { setQ(e.target.value) }} placeholder="片名或演員" /></label>
-        <Select label="產地" value={origin} onChange={setOrigin} options={[{ value: '', label: '全部' }, ...data.meta.vocab.origins.map(o => ({ value: o, label: originName(o) }))]} />
+        <label className="select"><span>搜尋</span><input value={q} onChange={e => { reset(setQ)(e.target.value) }} placeholder="片名或演員" /></label>
+        <Select label="產地" value={origin} onChange={reset(setOrigin)} options={[{ value: '', label: '全部' }, ...data.meta.vocab.origins.map(o => ({ value: o, label: originName(o) }))]} />
         <button className={moreOn ? 'on' : ''} aria-expanded={more || moreOn} onClick={() => setMore(!(more || moreOn))}>
           更多篩選{moreCount ? `（${moreCount}）` : ''} {more || moreOn ? '▴' : '▾'}
         </button>
         {(more || moreOn) && <>
-          <Select label="細類型" value={genre} onChange={setGenre} options={[{ value: '', label: '全部' }, ...data.meta.vocab.genres.map(g => ({ value: g, label: g }))]} />
-          <Select label="主題" value={theme} onChange={setTheme} options={[{ value: '', label: '全部' }, ...data.meta.vocab.themes.flatMap(g => g.themes.map(t => ({ value: t, label: t })))]} />
-          <Select label="首次上榜" value={year} onChange={setYear} options={[{ value: '', label: '全部' }, ...years.map(y => ({ value: y, label: y }))]} />
+          <Select label="細類型" value={genre} onChange={reset(setGenre)} options={[{ value: '', label: '全部' }, ...data.meta.vocab.genres.map(g => ({ value: g, label: g }))]} />
+          <Select label="主題" value={theme} onChange={reset(setTheme)} options={[{ value: '', label: '全部' }, ...data.meta.vocab.themes.flatMap(g => g.themes.map(t => ({ value: t, label: t })))]} />
+          <Select label="首次上榜" value={year} onChange={reset(setYear)} options={[{ value: '', label: '全部' }, ...years.map(y => ({ value: y, label: y }))]} />
         </>}
-        <Select label="排序" value={sort} onChange={setSort} options={Object.entries(SORTS).map(([k, v]) => ({ value: k, label: v.label }))} />
+        <Select label="排序" value={sort} onChange={reset(setSort)} options={Object.entries(SORTS).map(([k, v]) => ({ value: k, label: v.label }))} />
         <button onClick={download}>下載 CSV</button>
       </PageHead>
       {inPeriod ? <Tabs tabs={[
-        { key: 'top', label: 'Top 20 橫條圖', content: bars },
+        { key: 'top', label: '橫條圖', content: bars },
         { key: 'table', label: '完整表格', content: tableView },
       ]} /> : tableView}
     </>
