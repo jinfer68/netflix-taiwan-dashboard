@@ -190,3 +190,8 @@ th.num, td.num { text-align: right; }
 .period-pick .chips { margin: 4px 0 0; }
 .period-pick .lab { font-size: 12px; color: var(--muted, #777); min-width: 52px; }
 .period-pick .chips button.link { border: 0; background: none; color: var(--accent); }
+/* 首頁單片查詢（2026-12-19） */
+.home-search { position: relative; max-width: 560px; margin: 0 0 14px; }
+.home-search .finder-search { margin: 0; }
+.home-search-list { list-style: none; margin: 4px 0 0; padding: 6px 0; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--paper, #fff); }
+.home-search-list li { padding: 6px 14px; }

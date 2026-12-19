@@ -9,6 +9,7 @@ import { CAT_LABEL, changeLabel, originName, posterUrl, titleName } from '../dat
 import { GroupTag, PageHead, Status, Tabs, TitleLink } from '../components/ui'
 import { changeText, groupColor } from '../data/design'
 import { LengthBar, ShareBar } from '../components/ShareBar'
+import { HomeSearch } from '../components/Search'
 import './today.css'
 
 /** 今日各產地占幾席 */
@@ -123,6 +124,7 @@ function DayView({ today, meta, setDate }: { today: TodayData; meta: Meta; setDa
         note={<>每天第 1 名 10 分、第 10 名 1 分。資料至 {meta.through}{today.status === 'partial' ? `（${latest ? '當天' : '這天'}資料不完整）` : ''}。</>}>
         <DateNav meta={meta} date={today.date} setDate={setDate} />
       </PageHead>
+      <HomeSearch />
       <div className="share-row">
         {CATS.map(c => <ShareBarToday key={c} today={today} cat={c} word={word} />)}
       </div>

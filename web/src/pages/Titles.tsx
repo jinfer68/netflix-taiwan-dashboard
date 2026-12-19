@@ -10,6 +10,7 @@ import { CatToggle, GroupTag, PageHead, Select, Status, Tabs, TitleLink, useCat 
 import { LengthBar } from '../components/ShareBar'
 import { groupColor } from '../data/design'
 import { useQueryParam } from '../router'
+import { SearchInput } from '../components/Search'
 import { fmtIdx, periodStrength, STRENGTH_NOTE } from '../data/strength'
 
 const PAGE = 15   // 一頁一眼看完（2026-11-30）
@@ -148,7 +149,7 @@ export default function Titles() {
           : `${rows.length} 部（搜尋片名、英文名、別名、演員）`}>
         <CatToggle />
         <PeriodPicker daily={data.daily} value={periodRaw} onChange={pickPeriod} label="上榜期間" />
-        <label className="select"><span>搜尋</span><input value={q} onChange={e => { reset(setQ)(e.target.value) }} placeholder="片名或演員" /></label>
+        <label className="select"><span>搜尋</span><SearchInput value={q} onChange={reset(setQ)} placeholder="片名或演員" /></label>
         <Select label="產地" value={origin} onChange={reset(setOrigin)} options={[{ value: '', label: '全部' }, ...data.meta.vocab.origins.map(o => ({ value: o, label: originName(o) }))]} />
         <button className={moreOn ? 'on' : ''} aria-expanded={more || moreOn} onClick={() => setMore(!(more || moreOn))}>
           更多篩選{moreCount ? `（${moreCount}）` : ''} {more || moreOn ? '▴' : '▾'}
