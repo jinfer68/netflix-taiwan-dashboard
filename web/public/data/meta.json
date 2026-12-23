@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T12:03:15",
+  "generated_at": "2026-12-23T15:00:17",
   "first": "2021-04-05",
   "through": "2026-12-20",
   "weekly_through": "2026-12-20",
@@ -212,10 +212,10 @@
   "boxoffice": {
     "source": "全國電影票房統計資訊網",
     "through": "2026-10-11",
-    "matched": 419
+    "matched": 420
   },
   "coverage": {
     "tv": 877,
-    "film": 1605
+    "film": 1606
   }
 }
