@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-23T15:00:17",
+  "generated_at": "2026-12-24T14:15:29",
   "first": "2021-04-05",
-  "through": "2026-12-20",
+  "through": "2026-12-22",
   "weekly_through": "2026-12-20",
   "neighbors": [
     "JP",
@@ -16,8 +16,8 @@
     "US"
   ],
   "counts": {
-    "tv": 898,
-    "film": 1634
+    "tv": 899,
+    "film": 1635
   },
   "missing": [],
   "partial": [
@@ -212,10 +212,10 @@
   "boxoffice": {
     "source": "全國電影票房統計資訊網",
     "through": "2026-10-11",
-    "matched": 420
+    "matched": 421
   },
   "coverage": {
     "tv": 877,
-    "film": 1606
+    "film": 1607
   }
 }
