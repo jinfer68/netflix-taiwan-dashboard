@@ -19,3 +19,8 @@
 /* 片名旁的新上映／重映標記（2026-12-08） */
 .flag { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--rule); border-radius: 3px; font-size: 11px; color: var(--ink2); white-space: nowrap; vertical-align: 1px; }
 .flag-new { border-color: var(--accent); color: var(--accent); }
+
+/* 找片與類型頁（2026-12-24） */
+.clear { font-size: 13px; padding: 6px 4px; }
+.genre-table td a { color: inherit; text-decoration: none; }
+.genre-table td a:hover { text-decoration: underline; }

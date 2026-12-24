@@ -23,8 +23,8 @@ export const NAV: { zone: string; ask: string; items: { path: string; label: str
 export const BOX_NAV: typeof NAV = [
   { zone: '院線票房', ask: '電影院這週賣得怎樣、市場在變大還是變小', items: [
     { path: '/boxoffice', label: '本週' }, { path: '/boxoffice/market', label: '市場大盤' },
-    { path: '/boxoffice/season', label: '檔期' }, { path: '/boxoffice/origins', label: '產地與國片' }, { path: '/boxoffice/legs', label: '長尾與跌幅' },
-    { path: '/boxoffice/film', label: '單片走勢' },
+    { path: '/boxoffice/season', label: '檔期' }, { path: '/boxoffice/origins', label: '產地與國片' }, { path: '/boxoffice/genres', label: '類型' }, { path: '/boxoffice/legs', label: '長尾與跌幅' },
+    { path: '/boxoffice/film', label: '找片與單片走勢' },
     { path: '/theatrical', label: '院線到串流' }] },
 ]
 
@@ -48,7 +48,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const current = zoneOf(path)
   const section = sectionOf(path)
   const credit = section.key === 'box'
-    ? '資料：全國電影票房統計資訊網（國家影視聽中心每週票房公告）。'
+    ? '資料：全國電影票房統計資訊網（國家影視聽中心每週票房公告）；電影類型來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.'
     : '資料：Netflix 台灣每日 Top 10、Netflix 官方週榜；作品資料來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.'
   const link = (p: string) => href(p, { type })
   const mainRef = useRef<HTMLElement>(null)

@@ -1,14 +1,15 @@
-// 院線票房・單片頁（2026-12-08）：一部片每週怎麼賣。沒指定片時是找片頁。
+// 院線票房・單片頁（2026-12-08）：一部片每週怎麼賣。沒指定片時是找片頁（2026-12-24 加類型、產地、年份、票房篩選）。
 // 走勢（週票房，對照「一般片」照同週次中位數跌）→ 院數與院均 → 逐週明細
 // 資料：boxoffice_films.json（逐週）、boxoffice_weekly.json（跌幅基準 bench）。週末票房不在週公告裡，不做（2026-12-08 使用者決定）
 import { useMemo, useState } from 'react'
 import { useData } from '../data/load'
 import type { BoxFilmDetail, BoxOffice } from '../data/types'
 import { groupColor, groupLabel } from '../data/design'
-import { Limit, PageHead, Status, Tabs } from '../components/ui'
+import { Limit, PageHead, Select, Status, Tabs } from '../components/ui'
 import { DownloadCsv, LineChart } from '../components/charts'
 import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
+import { NO_GENRE } from './BoxGenres'
 import './box.css'
 
 const label = (g: string) => (g === 'TW' ? '國片' : groupLabel(g, 'film'))
@@ -20,34 +21,67 @@ export default function BoxFilmPage() {
   const [id] = useQueryParam('id', '')
   const { data, error } = useData('boxoffice_films', 'boxoffice_weekly')
   if (!data) return <Status error={error} />
-  const film = id ? data.boxoffice_films.films[id] : undefined
-  if (!film) return <Finder films={data.boxoffice_films.films} notFound={!!id} />
+  const film = id ? data.boxoffice_films.films[data.boxoffice_films.moved[id] ?? id] : undefined
+  if (!film) return <Finder films={data.boxoffice_films.films} box={data.boxoffice_weekly} notFound={!!id} />
   return <Film f={film} bench={data.boxoffice_weekly.bench} missing={data.boxoffice_films.missing_weeks} through={data.boxoffice_films.through.week_start} source={data.boxoffice_weekly.source} />
 }
 
-function Finder({ films, notFound }: { films: Record<string, BoxFilmDetail>; notFound: boolean }) {
+const SORTS: Record<string, string> = { new: '上映日（新到舊）', total: '累計票房（高到低）' }
+const MINS: Record<string, string> = { '': '不限', '10000000': '1,000 萬以上', '30000000': '3,000 萬以上', '100000000': '1 億以上', '300000000': '3 億以上' }
+
+/** 找片：片名搜尋＋類型、產地、上映年、票房篩選；條件都在網址，「類型」頁的數字會帶條件連過來 */
+function Finder({ films, box, notFound }: { films: Record<string, BoxFilmDetail>; box: BoxOffice; notFound: boolean }) {
   const [q, setQ] = useState('')
+  const [genre, setGenre] = useQueryParam('genre', '')
+  const [main, setMain] = useQueryParam('main', '')
+  const [group, setGroup] = useQueryParam('group', '')
+  const [from, setFrom] = useQueryParam('from', '')
+  const [to, setTo] = useQueryParam('to', '')
+  const [min, setMin] = useQueryParam('min', '')
+  const [sort, setSort] = useQueryParam('sort', 'new')
+  const pool = useMemo(() => Object.entries(films).map(([k, f]) => ({ k, f, total: f.total })), [films])
+  const years = useMemo(() => [...new Set(pool.map(x => x.f.release.slice(0, 4)))].sort().reverse(), [pool])
   const list = useMemo(() => {
     const k = q.trim().toLowerCase()
-    return Object.entries(films).filter(([, f]) => !k || [f.name, ...f.aliases].some(n => n.toLowerCase().includes(k)))
-      .sort((a, b) => b[1].release.localeCompare(a[1].release) || b[1].total - a[1].total)
-  }, [films, q])
+    return pool.filter(({ f, total }) => {
+      const y = f.release.slice(0, 4)
+      return (!k || [f.name, ...f.aliases].some(n => n.toLowerCase().includes(k)))
+        && (!genre || (genre === NO_GENRE ? !f.genres.length : main ? f.genres[0] === genre : f.genres.includes(genre)))
+        && (!group || f.group === group) && (!from || y >= from) && (!to || y <= to) && total >= (Number(min) || 0)
+    }).sort((a, b) => (sort === 'total' ? b.total - a.total : b.f.release.localeCompare(a.f.release) || b.total - a.total))
+  }, [pool, q, genre, main, group, from, to, min, sort])
+  const active = [genre, group, from, to, min].some(Boolean) || !!q
+  const all = { value: '', label: '全部' }
+  const yearOpts = [all, ...years.map(y => ({ value: y, label: y }))]
   return (
     <>
-      <PageHead title="單片走勢" note="找一部片，看它每週怎麼賣。收 2017 年 10 月起上映、累計破千萬的片，加上近幾週進前十的片。" />
+      <PageHead title="找片與單片走勢" note="用片名、類型、產地、年份找片，點片名看它每週怎麼賣。收 2017 年 10 月起上映、累計破千萬的片，加上近幾週進前十或剛上映的片。" />
       {notFound && <p className="muted">找不到這部片（可能是網址打錯，或資料更新後代號變了），請重新搜尋。</p>}
       <input className="finder-search" value={q} onChange={e => setQ(e.target.value)} autoFocus placeholder="輸入片名，例如：鬼滅之刃、陽光女子合唱團" aria-label="搜尋電影" />
-      <Limit n={15} items={list}>{rows => (
+      <div className="controls">
+        <Select label="類型" value={genre} onChange={setGenre} options={[all, ...box.genre_vocab.map(g => ({ value: g, label: g })), { value: NO_GENRE, label: NO_GENRE }]} />
+        {genre && genre !== NO_GENRE && <Select label="符合方式" value={main} onChange={setMain} options={[{ value: '', label: '只要有這個類型' }, { value: '1', label: '主類型才算' }]} />}
+        <Select label="產地" value={group} onChange={setGroup} options={[all, ...box.groups.map(g => ({ value: g, label: label(g) }))]} />
+        <Select label="上映年 從" value={from} onChange={setFrom} options={yearOpts} />
+        <Select label="到" value={to} onChange={setTo} options={yearOpts} />
+        <Select label="累計票房" value={min} onChange={setMin} options={Object.entries(MINS).map(([value, l]) => ({ value, label: l })).sort((a, b) => Number(a.value) - Number(b.value))} />
+        <Select label="排序" value={sort} onChange={setSort} options={Object.entries(SORTS).map(([value, l]) => ({ value, label: l }))} />
+        {active && <a className="clear" href={href('/boxoffice/film')} onClick={() => setQ('')}>清除條件</a>}
+      </div>
+      <p className="muted small">共 {list.length} 部，累計 NT$ {money(list.reduce((s, x) => s + x.total, 0))}。
+        <DownloadCsv name="院線找片" header={['片名', '主類型', '所有類型', '產地', '上映日', '累計票房']} rows={list.map(({ f, total }) => [f.name, f.genres[0] ?? NO_GENRE, f.genres.join('/'), label(f.group), f.release, total])} /></p>
+      {list.length === 0 ? <p className="status">沒有符合的片，放寬條件試試。</p> : <Limit n={15} items={list}>{rows => (
         <div className="scroll-x"><table className="box">
-          <thead><tr><th>片名</th><th>產地</th><th>上映</th><th className="num">累計</th></tr></thead>
-          <tbody>{rows.map(([k, f]) => (
-            <tr key={k}><td className="name"><a href={href('/boxoffice/film', { id: k })}>{f.name}</a></td>
+          <thead><tr><th>片名</th><th className="num">累計</th><th>類型</th><th>產地</th><th>上映</th></tr></thead>
+          <tbody>{rows.map(({ k, f, total }) => (
+            <tr key={k}><td className="name"><a href={href('/boxoffice/film', { id: k })}>{f.name}</a></td><td className="num">{money(total)}</td>
+              <td>{f.genres.length ? <>{f.genres[0]}{f.genres.length > 1 && <span className="muted small">、{f.genres.slice(1).join('、')}</span>}</> : <span className="muted">{NO_GENRE}</span>}</td>
               <td><span className="group-tag" style={{ background: groupColor(f.group) }}>{label(f.group)}</span></td>
-              <td>{f.release}</td><td className="num">{money(f.total)}</td></tr>
+              <td>{f.release}</td></tr>
           ))}</tbody>
         </table></div>
-      )}</Limit>
-      <p className="muted small">共 {list.length} 部，依上映日由新到舊。</p>
+      )}</Limit>}
+      <p className="muted small">類型來自 TMDB，排第一的是主類型。同一部片重複登記（先特映、換名）只列一筆，累計不相加。</p>
     </>
   )
 }
@@ -96,7 +130,7 @@ function Film({ f, bench, missing, through, source }: { f: BoxFilmDetail; bench:
   return (
     <>
       <PageHead title={f.name} note={<>
-        <span className="group-tag" style={{ background: color }}>{label(f.group)}</span> {f.country}・{f.release} 上映
+        <span className="group-tag" style={{ background: color }}>{label(f.group)}</span> {f.country}・{f.release} 上映{f.genres.length > 0 && `・${f.genres.join('、')}`}
         {f.aliases.filter(a => a !== f.name).length > 0 && `・也登記為 ${f.aliases.filter(a => a !== f.name).join('、')}`}　<a href={href('/boxoffice/film')}>找別部片</a></>} />
       <div className="kpis">
         <div><span>累計票房</span><b>NT$ {money(f.total)}</b><small className="muted">{running ? '還在上映，數字會再長' : `上映 ${f.weeks.length} 週`}</small></div>

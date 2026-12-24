@@ -221,6 +221,7 @@ export interface BoxFilm {
   peak: number | null; peak_week: string | null   // 最高週金額與那週週一（上映後第一個完整週起算；碰到缺週為 null）
   next: number | null                             // 最高週的下一週比它的變化
   multiple: number | null                         // 累計 ÷ 最高週
+  genres: string[]                                // TMDB 統一細類型，第一個是主類型；空陣列＝未分類（boxoffice_genres.py）
 }
 
 export interface BoxNew { id?: string; name: string; country: string; group: string; release: string; amount: number; theaters: number | null; week_no: number | null }
@@ -256,6 +257,7 @@ export interface BoxOffice {
   series: { week: string[]; total: number[]; films: number[]; new: number[]; top1: string[] }   // 每個有資料的週（舊到新）：大盤、上映片數、新片數、冠軍
   films: BoxFilm[]          // 2017-10-02 以後上映、累計 ≥ film_min 的片，依總票房排序
   film_min: number
+  genre_vocab: string[]     // 票房片出現過的細類型
   weeks: BoxWeek[]          // 新到舊
   year: BoxPeriods
   month: BoxPeriods
@@ -307,8 +309,9 @@ export interface BoxFilmDetail {
   name: string; country: string; group: string; release: string; total: number; aliases: string[]; full_run: boolean
   peak: number | null; peak_week: string | null; next: number | null; multiple: number | null
   weeks: BoxFilmWeek[]
+  genres: string[]                                // TMDB 統一細類型，第一個是主類型；空陣列＝未分類（boxoffice_genres.py）
 }
-export interface BoxFilms { through: { week_start: string; week_end: string }; missing_weeks: string[]; films: Record<string, BoxFilmDetail> }
+export interface BoxFilms { through: { week_start: string; week_end: string }; missing_weeks: string[]; films: Record<string, BoxFilmDetail>; moved: Record<string, string> }   // moved：重複登記併掉的舊代號 → 現在的代號
 
 /** 觀看強度（build_web_data.build_strength）：每週每部作品 [id, 觀看次數指數, 觀看時數指數（片長查不到為 null）]；
  *  週是週一到週日，week＝週日。曲線與星期權重由 strength_model.py 用官方週榜校正 */

@@ -15,6 +15,7 @@ import BoxWeek from './pages/BoxWeek'
 import BoxMarket from './pages/BoxMarket'
 import BoxSeason from './pages/BoxSeason'
 import BoxLegs from './pages/BoxLegs'
+import BoxGenres from './pages/BoxGenres'
 import BoxFilmPage from './pages/BoxFilmPage'
 import Records from './pages/Records'
 import Compare from './pages/Compare'
@@ -38,6 +39,7 @@ function Page({ path }: { path: string }) {
     case '/boxoffice/market': return <BoxMarket />
     case '/boxoffice/season': return <BoxSeason />
     case '/boxoffice/legs': return <BoxLegs />
+    case '/boxoffice/genres': return <BoxGenres />
     case '/boxoffice/film': return <BoxFilmPage />
     case '/boxoffice/origins': return <BoxOfficeWeekly />
     case '/theatrical': return <Theatrical />
