@@ -1,8 +1,7 @@
-// 院線票房・檔期（2026-12-07）：什麼時候上片最好。全年節奏（逐週大盤，選年份疊線）→ 各月強弱與競爭（平常年平均）→ 歷來最強的週
+// 院線票房・檔期（2026-12-07；12-25 併進市場大盤的兩個分頁籤）：全年節奏（逐週大盤，選年份疊線）、各月強弱（平常年平均）
 // 資料：boxoffice_weekly.json 的 series（每個有資料的週）
 import { useMemo } from 'react'
-import { useData } from '../data/load'
-import { PageHead, Status, Tabs, Limit } from '../components/ui'
+import type { BoxOffice } from '../data/types'
 import { DownloadCsv, LineChart, linesToRows } from '../components/charts'
 import { useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
@@ -21,12 +20,10 @@ const slot = (ws: string) => Math.min(51, Math.floor(doy(ws) / 7))   // 週一�
 const slotLabel = (i: number) => new Date(Date.UTC(2025, 0, 1) + i * 7 * DAY).toISOString().slice(5, 10).replace('-', '/')
 const pctText = (r: number) => `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(Math.round(r * 100))}%`
 
-export default function BoxSeason() {
-  const { data, error } = useData('boxoffice_weekly')
+export function useSeason(box: BoxOffice | undefined) {
   const [yearsRaw, setYears] = useQueryParam('years', '')
   const view = useMemo(() => {
-    if (!data) return null
-    const box = data.boxoffice_weekly
+    if (!box) return null
     const s = box.series
     const years = [...new Set(s.week.map(w => w.slice(0, 4)))].filter(y => y >= '2018')
     const byYear = (y: string) => {
@@ -41,11 +38,10 @@ export default function BoxSeason() {
       return { m: m + 1, weeks: idx.length, total: avg(s.total), news: avg(s.new), films: avg(s.films) }
     })
     const yearAvg = months.reduce((a, r) => a + r.total * r.weeks, 0) / Math.max(1, months.reduce((a, r) => a + r.weeks, 0))
-    const best = s.week.map((w, i) => ({ w, total: s.total[i], top1: s.top1[i], news: s.new[i] })).sort((a, b) => b.total - a.total)
-    return { box, years, byYear, months, yearAvg, best }
-  }, [data])
-  if (!data || !view) return <Status error={error} />
-  const { box, years, byYear, months, yearAvg, best } = view
+    return { years, byYear, months, yearAvg }
+  }, [box])
+  if (!view) return []
+  const { years, byYear, months, yearAvg } = view
   const last = years[years.length - 1]
   const chosen = (yearsRaw ? yearsRaw.split(',') : [last, String(Number(last) - 1), '2019']).filter(y => years.includes(y))
   const toggle = (y: string) => setYears((chosen.includes(y) ? chosen.filter(x => x !== y) : [...chosen, y]).sort().reverse().join(','))
@@ -53,35 +49,31 @@ export default function BoxSeason() {
   const top = Math.max(0.5, ...lines.flatMap(l => l.values.filter((v): v is number => v != null)))
   const yMax = Math.ceil(top * 2) / 2
   const x = Array.from({ length: 52 }, (_, i) => slotLabel(i))
+  // 選到的年份裡，哪幾個位置有不完整的週（官方少列）
+  const low = new Set(Object.keys(box!.low_weeks).filter(w => chosen.includes(w.slice(0, 4))).map(slot))
   const maxM = Math.max(...months.map(r => r.total))
   const strongest = [...months].sort((a, b) => b.total - a.total)
   const busiest = [...months].sort((a, b) => b.news - a.news)[0]
-  return (
-    <>
-      <PageHead title="檔期" note={<>什麼時候上片最好、哪幾週競爭最激烈。資料到 {box.through.week_end}。</>} />
-      <div className="kpis">
-        <div><span>平常年最強的月</span><b>{strongest[0].m} 月、{strongest[1].m} 月</b><small className="muted">每週大盤比全年平均高 {pctText(strongest[0].total / yearAvg - 1)}、{pctText(strongest[1].total / yearAvg - 1)}</small></div>
-        <div><span>最淡的月</span><b>{strongest[11].m} 月</b><small className="muted">比全年平均 {pctText(strongest[11].total / yearAvg - 1)}</small></div>
-        <div><span>新片最擠的月</span><b>{busiest.m} 月</b><small className="muted">平均每週 {busiest.news.toFixed(1)} 部新片</small></div>
-        <div><span>平常年每週大盤</span><b>NT$ {money(Math.round(yearAvg))}</b><small className="muted">{NORMAL.join('、')} 平均</small></div>
-      </div>
-      <Tabs tabs={[
-        { key: 'year', label: '全年節奏', content: <>
+  return [
+        { key: 'weeks', label: '全年節奏', content: <>
           <div className="chart-head">
             <h2>每週大盤（億）</h2>
-            <DownloadCsv name="院線檔期-逐週" header={['週（約略日期）', ...lines.map(l => l.label)]} rows={linesToRows(x, lines, 3)} />
+            <DownloadCsv name="院線檔期-逐週" header={['週（約略日期）', ...lines.map(l => l.label), '不完整（偏低）的年份']}
+              rows={linesToRows(x, lines, 3).map((r, i) => [...r, Object.keys(box!.low_weeks).filter(w => chosen.includes(w.slice(0, 4)) && slot(w) === i).map(w => w.slice(0, 4)).join('、')])} />
           </div>
           <div className="chips" role="group" aria-label="年份">
             <span className="muted small">選年份疊在一起比</span>
             {years.map(y => <button key={y} className={chosen.includes(y) ? 'on' : ''} onClick={() => toggle(y)}>{y}</button>)}
           </div>
-          {lines.length > 0 && <LineChart label="各年每週大盤" x={x} min={0} max={yMax} ticks={[0, yMax / 2, yMax]} fmt={v => `${v}`} lines={lines} height={240} />}
+          {lines.length > 0 && <LineChart label="各年每週大盤" x={x} min={0} max={yMax} ticks={[0, yMax / 2, yMax]} fmt={v => `${v}`} lines={lines} height={240}
+            shade={x.map((_, i) => low.has(i))} shadeLabel="有年份那週不完整、偏低（下方說明）" />}
           <p className="muted small">
             橫軸是一年中的第幾週（標的是約略日期，各年週一的日期差幾天）。春節（初一）每年不同：{chosen.filter(y => LUNAR_NEW_YEAR[y]).map(y => `${y} 年 ${LUNAR_NEW_YEAR[y].replace('-', '/')}`).join('、')}。
             缺的週（疫情停映、公告缺檔）斷線。
           </p>
         </> },
-        { key: 'month', label: '各月強弱', content: <>
+        { key: 'months', label: '各月強弱', content: <>
+          <p>最強是 {strongest[0].m} 月、{strongest[1].m} 月（每週大盤比全年平均高 {pctText(strongest[0].total / yearAvg - 1)}、{pctText(strongest[1].total / yearAvg - 1)}），最淡是 {strongest[11].m} 月（{pctText(strongest[11].total / yearAvg - 1)}）；{busiest.m} 月新片最擠，平均每週 {busiest.news.toFixed(1)} 部。</p>
           <div className="chart-head">
             <h2>各月每週平均（平常年 {NORMAL.join('、')}）</h2>
             <DownloadCsv name="院線檔期-各月" header={['月份', '每週平均票房', '比全年平均', '每週新片數', '每週上映片數']}
@@ -105,25 +97,7 @@ export default function BoxSeason() {
             </table>
           </div>
           <p className="muted small table-note">週依週一的日期歸月。「每部上映片分到」是粗略的競爭指標：每週大盤 ÷ 上映片數，數字越小代表同期片越多、分到越少。
-            疫情年（2020–2022）停映與座位限制，2017 只有 10 月起、今年還沒過完，都不算進平均。</p>
+            疫情年（2020–2022）停映與座位限制，2017 只有 10 月起、今年還沒過完，都不算進平均。不完整的週仍照官方數字算進平均，所以有這些週的月份會偏低一些。</p>
         </> },
-        { key: 'best', label: '最強的週', content: <>
-          <h2>歷來大盤最高的週</h2>
-          <Limit n={15} items={best}>{rows => (
-            <div className="scroll-x">
-              <table className="box">
-                <thead><tr><th>名次</th><th>週</th><th className="num">大盤</th><th>當週冠軍</th><th className="num">新片</th></tr></thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={r.w}><td>{i + 1}</td><td>{r.w} 起</td><td className="num">{money(r.total)}</td><td className="name">{r.top1}</td><td className="num">{r.news} 部</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}</Limit>
-        </> },
-      ]} />
-      <p className="source small">資料來源：{box.source}。</p>
-    </>
-  )
+  ]
 }

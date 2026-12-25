@@ -21,11 +21,11 @@ export const NAV: { zone: string; ask: string; items: { path: string; label: str
 
 // 院線票房（2026-12-07 使用者：院線不該是串流榜底下的小欄位，改成平行的大分頁；讀者偏發行、戲院、片商）
 export const BOX_NAV: typeof NAV = [
-  { zone: '院線票房', ask: '電影院這週賣得怎樣、市場在變大還是變小', items: [
-    { path: '/boxoffice', label: '本週' }, { path: '/boxoffice/market', label: '市場大盤' },
-    { path: '/boxoffice/season', label: '檔期' }, { path: '/boxoffice/origins', label: '產地與國片' }, { path: '/boxoffice/genres', label: '類型' }, { path: '/boxoffice/legs', label: '長尾與跌幅' },
-    { path: '/boxoffice/film', label: '找片與單片走勢' },
-    { path: '/theatrical', label: '院線到串流' }] },
+  // 2026-12-25 使用者同意：9 頁併成 6 頁、依用途分三組；檔期併進市場大盤，類型併進產地與類型，長尾與跌幅移出選單（網址還在）
+  { zone: '每週追蹤', ask: '', items: [{ path: '/boxoffice', label: '本週' }] },
+  { zone: '做片單', ask: '', items: [{ path: '/boxoffice/film', label: '查電影' }, { path: '/boxoffice/compare', label: '比較片單' }] },
+  { zone: '看市場', ask: '', items: [
+    { path: '/boxoffice/market', label: '市場大盤' }, { path: '/boxoffice/origins', label: '產地與類型' }, { path: '/theatrical', label: '院線到串流' }] },
 ]
 
 const SECTIONS = [
@@ -39,6 +39,7 @@ function sectionOf(path: string) {
 
 function zoneOf(path: string) {
   if (path.startsWith('/title/')) return NAV[1]
+  if (path === '/boxoffice/legs') return BOX_NAV[2]
   return [...NAV, ...BOX_NAV].find(g => g.items.some(it => it.path === path))
 }
 
@@ -73,13 +74,13 @@ export function Layout({ children }: { children: ReactNode }) {
         </nav>
         <nav className="zones" aria-label="大類">
           {section.nav.map(g => {
-            const open = g === current || section.nav.length === 1
+            const open = g === current
             return (
               <div className={`zone${open ? ' open' : ''}`} key={g.zone}>
                 <a className="zone-link" href={link(g.items[0].path)} aria-current={open ? 'true' : undefined}>
-                  {g.zone}<small>{g.ask}</small>
+                  {g.zone}{g.ask && <small>{g.ask}</small>}
                 </a>
-                {open && (
+                {(open || section.key === 'box') && (   /* 院線只有 6 頁，全部攤開 */
                   <div className="subnav">
                     {g.items.map(it => (
                       <a key={it.path} href={link(it.path)} className={path === it.path ? 'active' : ''}>{it.label}</a>
@@ -187,13 +188,15 @@ export function Tabs({ tabs }: { tabs: { key: string; label: string; content: Re
   )
 }
 
-/** 長清單先列前 n 筆，按鈕展開全部（每頁一眼看完；狀態放在元件裡，不受頁面提早 return 影響） */
-export function Limit<T>({ n, items, children }: { n: number; items: T[]; children: (shown: T[]) => ReactNode }) {
+/** 長清單先列前 n 筆，按鈕展開全部；給 step 就分段展開（上千筆一次畫完會卡）（每頁一眼看完；狀態放在元件裡，不受頁面提早 return 影響） */
+export function Limit<T>({ n, items, step, children }: { n: number; items: T[]; step?: number; children: (shown: T[]) => ReactNode }) {
   const [all, setAll] = useState(false)
+  const [more, setMore] = useState(1)
   return (
     <>
-      {children(all ? items : items.slice(0, n))}
-      {items.length > n && <button className="more" onClick={() => setAll(!all)}>{all ? '收起' : `看全部 ${items.length} 筆`}</button>}
+      {children(all ? items.slice(0, step ? step * more : undefined) : items.slice(0, n))}
+      {all && step && items.length > step * more && <button className="more" onClick={() => setMore(more + 1)}>再看 {step} 筆</button>}
+      {items.length > n && <button className="more" onClick={() => setAll(!all)}>{all ? '收起' : step && items.length > step ? `看更多（共 ${items.length.toLocaleString()} 筆）` : `看全部 ${items.length} 筆`}</button>}
     </>
   )
 }

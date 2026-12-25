@@ -3,11 +3,10 @@
 import type { ReactNode } from 'react'
 import { useData } from '../data/load'
 import { fmtMoney, titleName } from '../data/select'
-import { byGroupOrder, groupColor, groupLabel } from '../data/design'
+import { groupLabel } from '../data/design'
 import type { WindowStats } from '../data/types'
-import { DownloadCsv, ScatterChart } from '../components/charts'
+import { DownloadCsv } from '../components/charts'
 import { PageHead, Status, Tabs, TitleLink } from '../components/ui'
-import { href } from '../router'
 
 /** 窗口級距的顏色：先上 Netflix 用第二系列色，其餘同一色由淺到深（越深＝隔越久） */
 function bucketStyle(i: number): React.CSSProperties {
@@ -47,9 +46,6 @@ export default function Theatrical() {
   const th = data.theatrical
   const films = data.titles.filter(t => t.boxoffice && t.stats.days > 0)
   const buckets = th.window.buckets
-  const maxDays = Math.max(...films.map(t => t.stats.days))
-  const yMax = Math.ceil(maxDays / 20) * 20
-  const groups = [...new Set(films.map(t => t.group ?? 'other'))].sort(byGroupOrder)
   const timed = films.filter(t => t.boxoffice!.release >= th.chart_start && t.boxoffice!.days_to_chart != null)
   const fastest = [...timed].sort((a, b) => a.boxoffice!.days_to_chart! - b.boxoffice!.days_to_chart!).slice(0, 10)
   return (
@@ -81,20 +77,6 @@ export default function Theatrical() {
       </table></div>
       <p className="muted small">「院線到上榜」只算 {th.chart_start} 以後院線上映的片（右上小字是部數），原因見「多久上榜」。</p>
         </> },
-        { key: 'scatter', label: '散布圖', content: <>
-      <ScatterChart label="院線票房與 Netflix 台灣榜在榜天數" xLabel="院線累計票房（對數刻度）" yLabel="在榜天數"
-        points={films.map(t => ({
-          key: t.id, x: Math.log10(Math.max(t.boxoffice!.amount, 1e5)), y: t.stats.days, color: groupColor(t.group),
-          label: `${titleName(t)}：NT$ ${fmtMoney(t.boxoffice!.amount)}、在榜 ${t.stats.days} 天、最佳第 ${t.stats.best} 名`,
-          href: href(`/title/${t.id}`),
-        }))}
-        xMin={5} xMax={9.2} xTicks={[5, 6, 7, 8, 9]} xFmt={v => fmtMoney(10 ** v)}
-        yMin={0} yMax={yMax} yTicks={Array.from({ length: yMax / 20 + 1 }, (_, i) => i * 20)} yFmt={v => `${v} 天`} />
-      <p className="legend">
-        {groups.map(g => <span key={g} className="key"><i style={{ background: groupColor(g), height: 8, width: 8, borderRadius: 4 }} />{groupLabel(g, 'film')}</span>)}
-      </p>
-      <p className="muted small">每個點是一部電影，滑過看片名、點進作品頁。</p>
-        </> },
         { key: 'window', label: '多久上榜', content: <>
       <h2>院線上映後多久上 Netflix 台灣榜</h2>
       <p className="muted small">
@@ -109,8 +91,6 @@ export default function Theatrical() {
       <WindowTable head="產地類型" buckets={buckets}
         rows={Object.entries(th.window.by_group).map(([g, s]) => [groupLabel(g, 'film'), s])} />
       <p className="muted small">少於 5 部的產地併入「其他」。</p>
-        </> },
-        { key: 'year', label: '依上映年', content: <>
       <h3>依院線上映年</h3>
       <WindowTable head="上映年" buckets={buckets} rows={Object.entries(th.window.by_year).map(([y, s]) => [y, s])} />
         </> },

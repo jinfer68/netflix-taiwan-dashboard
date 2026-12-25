@@ -114,7 +114,7 @@ export default function BoxLegs() {
       ]} />
       <p className="muted small">
         最高週＝上映後第一個完整週起，票房最高的一週（不用上映第一週：上映當週常不滿 7 天，也有片先小規模上映再全面上映）。
-        最高週前後碰到缺週的片不算；{cutoff} 以後上映的片還在賣，倍數會再長，不列入。只含累計破千萬的片。
+        最高週前後碰到缺週、或官方週表明顯少列的片不算；{cutoff} 以後上映的片還在賣，倍數會再長，不列入。只含累計破千萬的片。
       </p>
       <p className="source small">資料來源：{box.source}。</p>
     </>

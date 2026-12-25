@@ -1,5 +1,6 @@
-// 院線・產地與國片（2026-12-07；本週 Top 10 搬到 BoxWeek.tsx）：各國別票房占比走勢（2017 起，缺的週留白）、逐年數字、國片（每年前幾名、破億數）、爆款門檻（各產地每年第 1、第 10 名、破億片數）
+// 院線・產地與類型（2026-12-07；12-25 併入類型頁，類型的分頁籤在 BoxGenres.tsx；本週 Top 10 搬到 BoxWeek.tsx）：各國別票房占比走勢（2017 起，缺的週留白）、逐年數字、國片（每年前幾名、破億數）、爆款門檻（各產地每年第 1、第 10 名、破億片數）
 // 資料：boxoffice_weekly.json（build_web_data.py 的 build_boxoffice，口徑見 scripts/boxoffice_data.py）
+import type { ReactNode } from 'react'
 import { useData } from '../data/load'
 import type { BoxFilm, BoxPeriods } from '../data/types'
 import { groupColor, groupLabel } from '../data/design'
@@ -7,6 +8,9 @@ import { Limit, PageHead, Select, Status, Tabs } from '../components/ui'
 import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
 import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
+import { Genres } from './BoxGenres'
+import { LowNote, lowCount } from '../components/LowWeeks'
+import './box.css'
 
 const md = (d: string) => d.slice(5).replace('-', '/')
 
@@ -21,6 +25,8 @@ export default function BoxOfficeWeekly() {
   const { data, error } = useData('boxoffice_weekly')
   const [level, setLevel] = useQueryParam('level', 'year')
   const [bar, setBar] = useQueryParam('bar', 'n100m')
+  const [by, setBy] = useQueryParam('by', 'genre')
+  const sw = <Select label="分" value={by} onChange={setBy} options={[{ value: 'genre', label: '依類型' }, { value: 'origin', label: '依產地' }]} />
   if (!data) return <Status error={error} />
   const box = data.boxoffice_weekly
   const lv = level === 'month' ? box.month : box.year
@@ -30,18 +36,18 @@ export default function BoxOfficeWeekly() {
   const lines = box.groups.map(g => ({ key: g, label: label(g), color: groupColor(g), values: shares(lv, g) }))
   const top = Math.max(0.1, ...lines.flatMap(l => l.values.filter((x): x is number => x != null)))
   const yMax = Math.min(1, Math.ceil(top * 10) / 10)
-  const partial = (i: number) => box.year.missing[i] > 0 || i === 0 || i === box.year.keys.length - 1
+  const partial = (i: number) => box.year.missing[i] > 0 || lowCount(box, box.year.keys[i]) > 0 || i === 0 || i === box.year.keys.length - 1
   const yearNote = (i: number) => {
-    if (i === 0) return `${md(box.first_week)} 起`
-    if (i === box.year.keys.length - 1) return `到 ${md(box.through.week_end)}`
-    return box.year.missing[i] ? `缺 ${box.year.missing[i]} 週` : ''
+    const n = lowCount(box, box.year.keys[i])
+    return [i === 0 ? `${md(box.first_week)} 起` : '', i === box.year.keys.length - 1 ? `到 ${md(box.through.week_end)}` : '',
+      i > 0 && box.year.missing[i] ? `缺 ${box.year.missing[i]} 週` : '', n ? `${n} 週偏低` : ''].filter(Boolean).join('、')
   }
   return (
     <>
-      <PageHead title="產地與國片"
-        note={<>國片、美國、日本、韓國、華語片各拿走多少票房，各產地要賣多少才算爆款。資料到 {box.through.week_end}。</>} />
+      <PageHead title="產地與類型"
+        note={<>哪國的片、哪種片在台灣賣得動。資料到 {box.through.week_end}。</>} />
       <Tabs tabs={[
-        { key: 'share', label: '各國占比走勢', content: <>
+        { key: 'share', label: '產地占比', content: <>
       <div className="chart-head">
         <h2>各國電影票房占比（{level === 'month' ? '每月' : '每年'}）</h2>
         <div className="controls">
@@ -51,14 +57,13 @@ export default function BoxOfficeWeekly() {
         </div>
       </div>
       <LineChart label="各國電影票房占比" x={xKeys} min={0} max={yMax} ticks={[0, yMax / 2, yMax]} fmt={pctFmt} lines={lines}
-        shade={lv.keys.map((_, i) => lv.missing[i] > 0 && lv.weeks[i] > 0)} shadeLabel="有缺週（占比只用有資料的週算）" />
+        shade={lv.keys.map((_, i) => lv.missing[i] > 0 && lv.weeks[i] > 0)} shadeLabel="有缺週（占比只用有資料的週算）" height={220} />
       <p className="muted small">
         國別照全國票房網登記，國片＝中華民國；香港、澳門、中國大陸併為「華語」。整個{level === 'month' ? '月' : '年'}都沒有資料（疫情停映、公告缺檔）的地方留白，不補值。
         {incomplete.length > 0 && <>灰底、標 * 的{level === 'month' ? '月' : '年'}有缺週，占比只用有資料的週算：{incomplete.map(p => `${p.k}（缺 ${p.n} 週）`).join('、')}。</>}
         缺的週（週一日期）：{box.missing_weeks.join('、')}。
       </p>
-        </> },
-        { key: 'years', label: '逐年數字', content: <>
+      {level !== 'month' && <>
       <div className="scroll-x">
         <table className="trend">
           <thead>
@@ -84,12 +89,17 @@ export default function BoxOfficeWeekly() {
       <p className="muted small">
         「某年票房」＝那年各週的週票房加總（週依週一的日期歸年、歸月），會略低於官方年度公告：累計含事後補報，週表不回補。
       </p>
+      <LowNote box={box} />
+      </>}
         </> },
-        { key: 'tw', label: '國片', content: <TwFilms films={box.films} year={box.year} min={box.film_min} /> },
-        { key: 'bar', label: '爆款門檻', content: <Bars films={box.films} groups={box.groups} metric={bar} setMetric={setBar} /> },
+        { key: 'tw', label: '國片', content: <><TwFilms films={box.films} year={box.year} min={box.film_min} low={y => lowCount(box, y) > 0} /><LowNote box={box} /></> },
+        { key: 'genre', label: '類型占比', content: <Genres box={box} part="share" /> },
+        { key: 'compare', label: '類型比較', content: <Genres box={box} part="compare" /> },
+        { key: 'hits', label: '破億片數', content: by === 'origin'
+          ? <Bars films={box.films} groups={box.groups} metric={bar} setMetric={setBar} sw={sw} /> : <Genres box={box} part="hits" sw={sw} /> },
       ]} />
       <p className="source small">
-        資料來源：{box.source}（{box.first_week} 起，資料到 {box.through.week_end}）。每週一補一週。
+        資料來源：{box.source}（{box.first_week} 起，資料到 {box.through.week_end}）。每週一補一週。類型來自 TMDB。
       </p>
     </>
   )
@@ -98,7 +108,7 @@ export default function BoxOfficeWeekly() {
 const relYears = (films: BoxFilm[]) => [...new Set(films.map(f => f.release.slice(0, 4)))].filter(y => y >= '2018').sort()
 
 /** 國片：每年國片票房與占比、破億／破千萬片數、前 5 名（依上映年） */
-function TwFilms({ films, year, min }: { films: BoxFilm[]; year: BoxPeriods; min: number }) {
+function TwFilms({ films, year, min, low }: { films: BoxFilm[]; year: BoxPeriods; min: number; low: (y: string) => boolean }) {
   const tw = films.filter(f => f.group === 'TW')
   const years = relYears(films).reverse()
   return (
@@ -113,8 +123,8 @@ function TwFilms({ films, year, min }: { films: BoxFilm[]; year: BoxPeriods; min
               return (
                 <tr key={y}>
                   <td>{y}</td>
-                  <td className="num">{i >= 0 ? money(year.by_group.TW[i]) : '—'}</td>
-                  <td className="num">{i >= 0 && year.total[i] ? `${(year.by_group.TW[i] / year.total[i] * 100).toFixed(1)}%` : '—'}</td>
+                  <td className="num">{i >= 0 ? money(year.by_group.TW[i]) : '—'}{low(y) && '＊'}</td>
+                  <td className="num">{i >= 0 && year.total[i] ? `${(year.by_group.TW[i] / year.total[i] * 100).toFixed(1)}%${low(y) ? '＊' : ''}` : '—'}</td>
                   <td className="num">{list.filter(f => f.total >= 1e8).length} 部</td>
                   <td className="num">{list.length} 部</td>
                   <td className="name small">{list.slice(0, 5).map(f => `${f.name}（${money(f.total)}）`).join('、') || <span className="muted">沒有破千萬的國片</span>}</td>
@@ -133,7 +143,7 @@ function TwFilms({ films, year, min }: { films: BoxFilm[]; year: BoxPeriods; min
 const BAR_METRICS: Record<string, string> = { n100m: '破億片數', top1: '第 1 名票房', top10: '第 10 名票房' }
 
 /** 爆款門檻：各產地每年（依上映年）破億片數、第 1 名、第 10 名票房 */
-function Bars({ films, groups, metric, setMetric }: { films: BoxFilm[]; groups: string[]; metric: string; setMetric: (v: string) => void }) {
+function Bars({ films, groups, metric, setMetric, sw }: { films: BoxFilm[]; groups: string[]; metric: string; setMetric: (v: string) => void; sw: ReactNode }) {
   const m = metric in BAR_METRICS ? metric : 'n100m'
   const years = relYears(films)
   const cell = (g: string, y: string) => {
@@ -150,6 +160,7 @@ function Bars({ films, groups, metric, setMetric }: { films: BoxFilm[]; groups: 
       <div className="chart-head">
         <h2>各產地每年的{BAR_METRICS[m]}（依上映年）</h2>
         <div className="controls">
+          {sw}
           <Select label="看" value={m} onChange={setMetric} options={Object.entries(BAR_METRICS).map(([value, label]) => ({ value, label }))} />
           <DownloadCsv name={`院線爆款門檻-${BAR_METRICS[m]}`} header={['產地', ...years]} rows={groups.map(g => [label(g), ...years.map(y => cell(g, y).v)])} />
         </div>

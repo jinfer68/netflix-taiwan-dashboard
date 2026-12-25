@@ -1,19 +1,18 @@
-// 院線票房・類型（2026-12-24）：各類型每年的票房占比、破億片數，以及各類型的中位數成績。
+// 院線票房・類型（2026-12-24；12-25 併進「產地與類型」的分頁籤）：各類型每年的票房占比、破億片數，以及各類型的中位數成績。
 // 資料：boxoffice_weekly.json 的 films（2017-10-02 以後上映、累計破千萬）；類型與重複登記由 scripts/boxoffice_genres.py 處理。
 // 主類型＝一部片只算一次（占比加總 100%）；所有類型＝每個類型都算（加總會超過 100%）
-import { useMemo } from 'react'
-import { useData } from '../data/load'
-import type { BoxFilm } from '../data/types'
+import { useMemo, type ReactNode } from 'react'
+import type { BoxFilm, BoxOffice } from '../data/types'
 import { groupLabel } from '../data/design'
-import { PageHead, Select, Status, Tabs } from '../components/ui'
+import { Select } from '../components/ui'
 import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
 import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
+import { NO_GENRE } from '../data/boxFilter'
 import './box.css'
 
-export const NO_GENRE = '未分類'
 const HIT = 1e8
-const LINES = 6            // 走勢圖只畫總票房最高的幾類，其餘看表
+const LINES = 4            // 走勢圖只畫總票房最高的幾類，其餘看表
 const RUNNING_DAYS = 70    // 上映不到 10 週還在賣，不進中位數（與「長尾與跌幅」頁相同）
 const MIN_N = 5            // 少於 5 部不算中位數
 const label = (g: string) => (g === 'TW' ? '國片' : groupLabel(g, 'film'))
@@ -21,14 +20,12 @@ const total = (f: BoxFilm) => f.total
 const sum = (l: BoxFilm[]) => l.reduce((s, f) => s + total(f), 0)
 const med = (v: number[]) => { const s = [...v].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
 
-export default function BoxGenres() {
-  const { data, error } = useData('boxoffice_weekly')
-  const [mode, setMode] = useQueryParam('mode', 'main')
+/** part：share＝票房占比、compare＝類型比較、hits＝破億片數；sw 是放在篩選列最前面的切換 */
+export function Genres({ box, part, sw }: { box: BoxOffice; part: 'share' | 'compare' | 'hits'; sw?: ReactNode }) {
+  const [mode, setMode] = useQueryParam('mode', 'all')
   const [group, setGroup] = useQueryParam('group', '')
-  const all = mode === 'all'
+  const all = mode !== 'main'
   const view = useMemo(() => {
-    if (!data) return null
-    const box = data.boxoffice_weekly
     const pool = box.films.filter(f => f.release >= '2018' && (!group || f.group === group))
     const years = [...new Set(box.films.map(f => f.release.slice(0, 4)))].filter(y => y >= '2018').sort()
     const of = (f: BoxFilm) => (!f.genres.length ? [NO_GENRE] : all ? f.genres : [f.genres[0]])
@@ -44,10 +41,9 @@ export default function BoxGenres() {
         median: done.length >= MIN_N ? med(done.map(total)) : null, mult: mult.length >= MIN_N ? med(mult) : null,
       }
     }).filter(r => r.films.length).sort((a, b) => b.sum - a.sum)
-    return { box, pool, years, yearAll, rows }
-  }, [data, group, all])
-  if (!data || !view) return <Status error={error} />
-  const { box, pool, years, yearAll, rows } = view
+    return { pool, years, yearAll, rows }
+  }, [box, group, all])
+  const { pool, years, yearAll, rows } = view
   const share = (l: BoxFilm[], i: number) => (yearAll[i].length ? sum(l) / sum(yearAll[i]) : null)
   const lines = rows.filter(r => r.g !== NO_GENRE).slice(0, LINES).map(r => ({ key: r.g, label: r.g, values: r.byYear.map(share) }))
   const yMax = Math.min(1, Math.ceil(Math.max(0.1, ...lines.flatMap(l => l.values.map(v => v ?? 0))) * 10) / 10)
@@ -60,12 +56,13 @@ export default function BoxGenres() {
   const head = <thead><tr><th>類型</th>{xKeys.map(y => <th key={y}>{y}</th>)}</tr></thead>
   return (
     <>
-      <PageHead title="類型" note={<>哪種電影在台灣賣得動。只算累計破 {money(box.film_min)} 的片，共 {pool.length} 部，不是整個市場；依上映年。資料到 {box.through.week_end}。</>}>
+      <div className="controls filter-row">
+        {sw}
         <Select label="產地" value={group} onChange={setGroup} options={[{ value: '', label: '全部' }, ...box.groups.map(g => ({ value: g, label: label(g) }))]} />
-        <Select label="算法" value={mode} onChange={setMode} options={[{ value: 'main', label: '主類型（一部片算一次）' }, { value: 'all', label: '所有類型（可重複）' }]} />
-      </PageHead>
-      {pool.length === 0 ? <p className="status">沒有符合的片。</p> : <Tabs tabs={[
-        { key: 'share', label: '票房占比', content: <>
+        <Select label="算法" value={mode} onChange={setMode} options={[{ value: 'all', label: '所有類型（一部可算好幾類）' }, { value: 'main', label: '只算主類型（一部算一次）' }]} />
+      </div>
+      {pool.length === 0 && <p className="status">沒有符合的片。</p>}
+      {pool.length > 0 && part === 'share' && <>
           <div className="chart-head">
             <h2>{where}各類型票房占比（每年）</h2>
             <DownloadCsv name={`院線類型票房占比${group ? `-${label(group)}` : ''}`} header={['上映年', ...rows.map(r => r.g)]} rows={linesToRows(xKeys, rows.map(r => ({ key: r.g, label: r.g, values: r.byYear.map(share) })))} />
@@ -82,8 +79,8 @@ export default function BoxGenres() {
               <tr className="muted"><td>片數</td>{yearAll.map((l, i) => <td key={i}>{l.length}</td>)}</tr>
             </tbody></table></div>
           <p className="muted small table-note">占比＝該類型的累計票房 ÷ 同年上映、破千萬的片合計。圖只畫總票房最高的 {lines.length} 類。{all && '一部片有幾個類型就算幾次，直欄加總會超過 100%。'}點數字看是哪些片。</p>
-        </> },
-        { key: 'hits', label: '破億片數', content: <>
+      </>}
+      {pool.length > 0 && part === 'hits' && <>
           <div className="chart-head">
             <h2>{where}各類型每年的破億片數</h2>
             <DownloadCsv name={`院線類型破億片數${group ? `-${label(group)}` : ''}`} header={['類型', ...xKeys]} rows={rows.map(r => [r.g, ...r.byYear.map(l => l.filter(f => total(f) >= HIT).length)])} />
@@ -99,8 +96,8 @@ export default function BoxGenres() {
               <tr><td className="name">全部</td>{yearAll.map((l, i) => <td key={i}>{l.filter(f => total(f) >= HIT).length}</td>)}<td>{pool.filter(f => total(f) >= HIT).length}</td></tr>
             </tbody></table></div>
           <p className="muted small table-note">{all ? '一部片有幾個類型就算幾次，所以「全部」會比各類型相加少。' : '一部片只算在主類型。'}點數字看是哪些片。</p>
-        </> },
-        { key: 'compare', label: '類型比較', content: <>
+      </>}
+      {pool.length > 0 && part === 'compare' && <>
           <div className="chart-head"><h2>{where}各類型的一般成績（2018 年起上映）</h2></div>
           <div className="scroll-x"><table className="box genre-table">
             <thead><tr><th>類型</th><th className="num">片數</th><th className="num">累計中位數</th><th className="num">破億比例</th><th className="num">長尾倍數中位數</th><th>最賣的 3 部</th></tr></thead>
@@ -112,12 +109,10 @@ export default function BoxGenres() {
               <td className="name small">{[...r.films].sort((a, b) => total(b) - total(a)).slice(0, 3).map(f => `${f.name}（${money(total(f))}）`).join('、')}</td></tr>)}</tbody>
           </table></div>
           <p className="muted small table-note">片數、中位數、比例不含上映不到 10 週的片；不到 {MIN_N} 部不算。長尾倍數＝累計 ÷ 最高週，越高代表賣得越久。
-            只收破千萬的片，所以這是「已經賣到千萬的片」之間的比較，不能當成某類型的成功率。</p>
-        </> },
-      ]} />}
-      <p className="muted small">* {last} 年還沒過完，片子也還在上映。2020–2022 疫情年。類型來自 TMDB：有動畫、紀錄就歸那一類，其餘主要看 TMDB 列的順序；演唱會電影多半歸在紀錄或音樂。
+            只收破千萬的片，所以這是「已經賣到千萬的片」之間的比較，不能當成某類型的成功率。想看單片撐多久：<a href={href('/boxoffice/legs')}>長尾與跌幅</a>。</p>
+      </>}
+      <p className="muted small">只算累計破 {money(box.film_min)} 的片，共 {pool.length} 部，依上映年。{!all && '主類型把多數科幻片算進「動作冒險」，看科幻請改選「所有類型」。'}* {last} 年還沒過完，片子也還在上映。2020–2022 疫情年。類型來自 TMDB：有動畫、紀錄就歸那一類，其餘主要看 TMDB 列的順序；演唱會電影多半歸在紀錄或音樂。
         同一部片重複登記只算一次；隔很久的重映另算一部。</p>
-      <p className="source small">資料來源：{box.source}；類型：TMDB。</p>
     </>
   )
 }

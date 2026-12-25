@@ -1,6 +1,6 @@
 // 資料載入：每個檔案只抓一次並快取；頁面用 useData('titles') 之類的 hook 取得
 import { useEffect, useState } from 'react'
-import type { BoxFilms, BoxOffice, Daily, GlobalWeek, Lifecycle, Meta, Overseas, Records, Strength, Theatrical, Title, Today, Trends, WeeklyWeek } from './types'
+import type { BoxFilms, BoxIndex, BoxOffice, Daily, GlobalWeek, Lifecycle, Meta, Overseas, Records, Strength, Theatrical, Title, Today, Trends, WeeklyWeek } from './types'
 
 interface Files {
   today: Today
@@ -12,6 +12,7 @@ interface Files {
   trends: Trends
   boxoffice_weekly: BoxOffice
   boxoffice_films: BoxFilms
+  boxoffice_index: BoxIndex
   theatrical: Theatrical
   records: Records
   lifecycle: Lifecycle

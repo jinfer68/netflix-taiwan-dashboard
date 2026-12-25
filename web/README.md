@@ -20,6 +20,7 @@ python scripts/check_web_data.py
 | `trends.json` | 長期趨勢：每月、每年各產地／形式／細類型／主題／原創／上架時距的名額、積分、作品數 | 217 KB |
 | `titles.json` | 全部作品的詳細資料與統計 | 1.8 MB |
 | `boxoffice_weekly.json` | 台灣院線週報：近 12 週票房 Top 10、每年與每月各國別票房、資料截止週與缺漏週 | 36 KB（2026-11-28） |
+| `boxoffice_index.json` | 院線全片索引（查電影、比較片單）：`cols` 是欄位順序、`films` 每列一部；`genres`、`broad` 是類型名稱表，列裡存編號；沒查過類型為 null。見 `scripts/boxoffice_index.py` | 約 1 MB（2026-12-25） |
 | `overseas.json` | 台劇出海頁：台灣產地作品進了幾國前十、各鄰國最佳名次、全球非英語榜最佳名次、每年出海部數 | 20 KB（2026-11-28） |
 | `lifecycle.json` | 作品頁「跟同類比」：同類別、同產地類型作品首次上榜後 45 天的名次中位數與 25%／75% | 20 KB（2026-11-28） |
 | `records.json` | 爆款紀錄頁：最長霸榜、最快登頂、最強回榜、最長連續在榜（每類別各一張榜） | 300 KB（2026-11-28） |
@@ -294,6 +295,7 @@ python scripts/check_web_data.py
 - `year`、`month`：陣列與 `keys` 對齊。`total`＝那期各週週票房加總；`by_group` 各類加總＝`total`；`weeks` 有資料的週數，`missing` 缺的週數。**`weeks` 是 0 的期間占比為空（圖上留白）**；有缺週但不是整段都缺的，照算但要標示不完整。第一年（2017，10 月起）與最新一年不是全年。
 - 2026-12-07 院線本週、市場大盤頁新增：`weeks[].tickets`（當週票數）、`prev_total`（上一週大盤，上週缺為 null）、`ly_total`（差 52 週的去年同週，缺為 null）、`new`（上映第 1、2 週且上週不在週表的新片）；`top[].tickets`、`prev_amount`、`prev_theaters`（上週沒有為 null）；`year`／`month` 的 `tickets`（票數加總＝觀影人次；補回的上映當週沒有票數，所以略低）；`bench`（口碑基準：`median` 是上映第 k 週比上週金額變化的中位數，2023 年起、k ≥ 3、前一週 ≥ `min_prev`，`max_week` 週起併一組；`n` 是筆數，少於 20 筆的週次不列）。
 - 2026-12-07 檔期、產地與國片頁新增：`series`（每個有資料的週，舊到新：`week`、`total` 大盤、`films` 上映片數、`new` 這週是第一筆的片數〔只算 2017-10-02 以後上映的〕、`top1` 冠軍片名）；`films`（2017-10-02 以後上映、累計 ≥ `film_min`〔千萬〕的片：`name`、`country`、`group`、`release`、`total` 累計、`weeks` 有票房的週數，依累計排序；口碑與長尾頁另有 `peak` 最高週金額、`peak_week` 那週週一〔上映後第一個完整週起算〕、`next` 下一週比最高週的變化、`multiple` 累計 ÷ 最高週，最高週前後碰到缺週時四個都是 null）。
+- 2026-12-25 不完整的週：`low_weeks`（週一日期 → 官方週表至少少列的金額；大盤仍是官方數字，網頁標 ＊）；`boxoffice_films.json` 每部片多 `gaps`（官方週表漏列這部片或金額空白的週，網頁標「缺」）。
 - 2026-12-08 單片頁：`films`、近幾週 `top`／`new` 加 `id`（`片名|上映日|國別` 的 sha1 前 8 碼，有單片頁才有）。另出 `boxoffice_films.json`：`through`、`missing_weeks`、`films`（id → `name`、`country`、`group`、`release`、`total`、`aliases`、`full_run`、`peak`／`peak_week`／`next`／`multiple`、`weeks`＝每列 `[週一, 週票房, 票數, 院數, 上映第幾週, 累計, 當週名次, 是否補回的上映當週]`）；收單片清單的片加近幾週 Top 10 與新片。
 - 2026-12-08 近幾週 `top` 每筆加 `rerun`（重映）、`new`（本週新上映，重映不算）；`new` 清單也排除重映。
 - `check_web_data.py` 第 5 項驗收：各年、各月國別加總＝總額，各月加總＝該年，全部加總＝週表，資料截止週＝週表最新一週。

@@ -35,6 +35,9 @@ export default function BoxWeek() {
   if (!data) return <Status error={error} />
   const box = data.boxoffice_weekly
   const week = box.weeks.find(w => w.week_start === weekParam) ?? box.weeks[0]
+  const low = (ws: string) => ws in box.low_weeks
+  const back = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) - n * 7 * 864e5).toISOString().slice(0, 10)
+  const [lowNow, lowPrev, lowLy] = [0, 1, 52].map(n => low(back(week.week_start, n)))
   const latest = week === box.weeks[0]
   const top1 = week.top[0]
   const topShare = top1 ? top1.amount / week.total : 0
@@ -43,16 +46,21 @@ export default function BoxWeek() {
       <PageHead title={`院線本週 ${md(week.week_start)}–${md(week.week_end)}`}
         note={<>全國電影院一週（週一到週日）票房。{latest ? `最新一週，國家影視聽中心每週一公告上一週。` : ''}</>}>
         <Select label="週次" value={week.week_start} onChange={setWeek}
-          options={box.weeks.map(w => ({ value: w.week_start, label: `${w.week_start} – ${md(w.week_end)}` }))} />
+          options={box.weeks.map(w => ({ value: w.week_start, label: `${w.week_start} – ${md(w.week_end)}${low(w.week_start) ? '（不完整）' : ''}` }))} />
       </PageHead>
 
       <div className="kpis">
-        <div><span>本週大盤</span><b>NT$ {money(week.total)}</b>
-          <small><Delta r={ratio(week.total, week.prev_total)} label="比上週" /> <Delta r={ratio(week.total, week.ly_total)} label="比去年同週" /></small></div>
-        <div><span>觀影人次</span><b>{money(week.tickets)}</b><small className="muted">平均票價 {week.tickets ? Math.round(week.total / week.tickets) : '—'} 元</small></div>
+        <div><span>本週大盤</span><b>NT$ {money(week.total)}{lowNow && '＊'}</b>
+          {week.complete ? <small><Delta r={ratio(week.total, week.prev_total)} label="比上週" /> <Delta r={ratio(week.total, week.ly_total)} label="比去年同週" /></small>
+            : <small className="muted">當週新片還沒補齊，先不比漲跌</small>}</div>
+        <div><span>觀影人次</span><b>{week.ticketed < week.total * 0.95 ? '缺' : money(week.tickets)}</b><small className="muted">{week.ticketed < week.total * 0.95
+          ? '部分新片還沒有票數' : `平均票價 ${week.tickets ? Math.round(week.ticketed / week.tickets) : '—'} 元`}</small></div>
         <div><span>上映片數</span><b>{week.films} 部</b><small className="muted">新片 {week.new.length} 部</small></div>
         {top1 && <div><span>冠軍</span><b className="kpi-name">{top1.name}</b><small className="muted">拿走大盤 {Math.round(topShare * 100)}%</small></div>}
       </div>
+
+      {(lowNow || lowPrev || lowLy) && <p className="small muted">＊ {[lowNow && `這週不完整：官方週表至少少列 ${money(box.low_weeks[week.week_start])}，大盤、名次與漲跌都偏低`,
+        lowPrev && '上週不完整、數字偏低，「比上週」會偏高', lowLy && '去年同週不完整、數字偏低，「比去年同週」會偏高'].filter(Boolean).join('；')}。數字照官方，不補。</p>}
 
       <div className="scroll-x">
         <table className="box box-week">

@@ -231,6 +231,8 @@ export interface BoxWeek {
   week_end: string
   total: number
   tickets: number
+  ticketed: number            // 有票數的片的金額；小於 total 代表新片還沒有票數，人次不完整
+  complete: boolean           // 當週新片已補齊；false 時大盤偏低，不顯示漲跌
   prev_total: number | null   // 上一週大盤（上週缺資料為 null）
   ly_total: number | null     // 去年同一週（差 52 週）大盤
   films: number
@@ -242,6 +244,7 @@ export interface BoxPeriods {
   keys: string[]
   total: number[]
   tickets: number[]         // 觀影人次（週票數加總）
+  ticketed: number[]        // 有票數的片的金額；平均票價＝ticketed ÷ tickets（剛補的新片還沒有票數）
   weeks: number[]           // 有資料的週數
   missing: number[]         // 缺的週數
   by_group: Record<string, number[]>
@@ -252,6 +255,7 @@ export interface BoxOffice {
   first_week: string
   through: { week_start: string; week_end: string }
   missing_weeks: string[]
+  low_weeks: Record<string, number>   // 不完整的週（官方週表少列一成以上）→ 至少少列的金額；大盤仍是官方數字
   groups: string[]
   bench: { from: string; min_prev: number; max_week: number; median: Record<string, number>; n: Record<string, number> }   // 跌幅比一般基準：上映第 k 週比上週的金額變化中位數
   series: { week: string[]; total: number[]; films: number[]; new: number[]; top1: string[] }   // 每個有資料的週（舊到新）：大盤、上映片數、新片數、冠軍
@@ -308,10 +312,14 @@ export type BoxFilmWeek = [string, number, number, number | null, number | null,
 export interface BoxFilmDetail {
   name: string; country: string; group: string; release: string; total: number; aliases: string[]; full_run: boolean
   peak: number | null; peak_week: string | null; next: number | null; multiple: number | null
+  gaps: string[]                                  // 官方週表漏了這部片的週或金額空白的週（累計有增加、週表沒寫），標缺不補
   weeks: BoxFilmWeek[]
   genres: string[]                                // TMDB 統一細類型，第一個是主類型；空陣列＝未分類（boxoffice_genres.py）
 }
 export interface BoxFilms { through: { week_start: string; week_end: string }; missing_weeks: string[]; films: Record<string, BoxFilmDetail>; moved: Record<string, string> }   // moved：重複登記併掉的舊代號 → 現在的代號
+
+/** 全片索引（boxoffice_index.json，scripts/boxoffice_index.py）：films 每列照 cols 的順序，data/boxFilter.ts 的 decode 轉成物件 */
+export interface BoxIndex { through: string; genres: string[]; broad: string[]; cols: string[]; films: unknown[][] }
 
 /** 觀看強度（build_web_data.build_strength）：每週每部作品 [id, 觀看次數指數, 觀看時數指數（片長查不到為 null）]；
  *  週是週一到週日，week＝週日。曲線與星期權重由 strength_model.py 用官方週榜校正 */

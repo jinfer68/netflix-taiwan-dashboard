@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Layout } from './components/ui'
-import { useRoute } from './router'
+import { href, useRoute } from './router'
 import Today from './pages/Today'
 import Recent from './pages/Recent'
 import Week from './pages/Week'
@@ -13,16 +13,25 @@ import BoxOfficeWeekly from './pages/BoxOfficeWeekly'
 import Theatrical from './pages/Theatrical'
 import BoxWeek from './pages/BoxWeek'
 import BoxMarket from './pages/BoxMarket'
-import BoxSeason from './pages/BoxSeason'
 import BoxLegs from './pages/BoxLegs'
-import BoxGenres from './pages/BoxGenres'
 import BoxFilmPage from './pages/BoxFilmPage'
+import BoxCompare from './pages/BoxCompare'
 import Records from './pages/Records'
 import Compare from './pages/Compare'
 import Supply from './pages/Supply'
 import OverseasPage from './pages/Overseas'
 import Release from './pages/Release'
 import ViewTime from './pages/ViewTime'
+
+/** 併掉的頁：舊網址帶著原本的條件轉到新頁的分頁籤 */
+function Moved({ to, tabs }: { to: string; tabs: Record<string, string> }) {
+  const { query } = useRoute()
+  useEffect(() => {
+    const q = Object.fromEntries(query)
+    window.location.replace(href(to, { ...q, tab: tabs[q.tab ?? ''] ?? tabs[''] }))
+  }, [])
+  return null
+}
 
 function Page({ path }: { path: string }) {
   const title = path.match(/^\/title\/(t\d{4})$/)
@@ -37,10 +46,11 @@ function Page({ path }: { path: string }) {
     case '/about': return <About />
     case '/boxoffice': return <BoxWeek />
     case '/boxoffice/market': return <BoxMarket />
-    case '/boxoffice/season': return <BoxSeason />
+    case '/boxoffice/season': return <Moved to="/boxoffice/market" tabs={{ '': 'weeks', month: 'months' }} />
     case '/boxoffice/legs': return <BoxLegs />
-    case '/boxoffice/genres': return <BoxGenres />
+    case '/boxoffice/genres': return <Moved to="/boxoffice/origins" tabs={{ '': 'genre', compare: 'compare', hits: 'hits' }} />
     case '/boxoffice/film': return <BoxFilmPage />
+    case '/boxoffice/compare': return <BoxCompare />
     case '/boxoffice/origins': return <BoxOfficeWeekly />
     case '/theatrical': return <Theatrical />
     case '/records': return <Records />
