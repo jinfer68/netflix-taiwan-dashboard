@@ -1,4 +1,4 @@
-// 上週對照：台灣官方週榜 × 全球週榜 × 亞洲鄰國
+// 官方週榜（2026-12-26 由「週榜對照」改名）：台灣官方週榜 × 全球週榜 × 亞洲鄰國
 import { useData } from '../data/load'
 import { originName, titleName } from '../data/select'
 import { fmtViews, groupColor } from '../data/design'
@@ -24,7 +24,7 @@ export default function Week() {
   const maxWeeks = Math.max(1, ...tw[cat].map(e => e.weeks ?? 0))
   return (
     <>
-      <PageHead title={`週榜對照 ${tw.start} – ${tw.week}`}
+      <PageHead title={`官方週榜 ${tw.start} – ${tw.week}`}
         note="Netflix 官方週榜每週二公布前一週（週一到週日）；全球與各國只有週榜。">
         <CatToggle />
         <Select label="週次" value={tw.week} onChange={setWeek}

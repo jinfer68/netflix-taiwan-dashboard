@@ -52,6 +52,7 @@ a { color: inherit; }
 .page-head p { font-size: 13px; line-height: 1.5; max-width: 760px; }
 .page-head p { margin: 4px 0 0; }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.filter-row { margin: 4px 0 12px; }
 .select { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
 select, input, button { font: inherit; padding: 4px 8px; border: 1px solid var(--rule); background: var(--white); color: var(--ink); border-radius: 6px; }
 button { cursor: pointer; }

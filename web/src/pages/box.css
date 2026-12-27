@@ -56,4 +56,3 @@ tr.hero-row td { background: var(--accent-tint); }
 .quote > a { flex: none; }
 .box-filter .issuer { font: inherit; font-size: 13px; padding: 4px 8px; max-width: 200px; }
 
-.filter-row { margin: 4px 0 12px; }

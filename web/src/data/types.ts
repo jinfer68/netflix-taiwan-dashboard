@@ -292,10 +292,6 @@ export interface TitleMetrics {
   similar: string[]
 }
 
-export interface RecordItem { id: string; value: number; start: string | null; year: string | null; group: string; days?: number }
-export type RecordBoard = 'longest_no1' | 'fastest_no1' | 'comeback' | 'longest_streak'
-export type Records = Record<Cat, Record<RecordBoard, RecordItem[]>>
-
 /** 生命週期（title_metrics.lifecycle）：首次上榜後第 1–45 天的名次中位數與 25%／75%；11＝榜外；樣本不足為 null */
 export interface LifeBand { n: number; median: (number | null)[]; p25: (number | null)[]; p75: (number | null)[] }
 export interface Lifecycle { days: number; off_chart: number; min: number; tv: Record<string, LifeBand>; film: Record<string, LifeBand> }

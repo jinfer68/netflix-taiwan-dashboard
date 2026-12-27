@@ -1,24 +1,45 @@
-// 趨勢（2026-12-01 起只算 2023 年起、可篩原創／獨家／上架方式，在瀏覽器從日榜重算）：各面向名額佔比隨時間的變化（折線圖＋表格）、1–12 月的季節曲線、各年積分前 10
+// 產地與類型（2026-12-26 使用者：多餘的頁太多）：產地趨勢、類型分布（Genres.tsx）、台劇出海（Overseas.tsx）併成一頁的分頁籤，舊網址由 App.tsx 轉過來
+// 這個檔是頁面本身，加上「走勢」（名額佔比折線＋數字表）與「季節」（1–12 月平均）：只算 2023 年起、可篩原創／獨家／上架方式，在瀏覽器從日榜重算
+// 各年前 10 與歷年排行選年份是同一份，拿掉、改放連結
 import { useMemo } from 'react'
 import { useData } from '../data/load'
 import { FILTER_NOTE, filterLabel, trendLevel } from '../data/filters'
 import { useReleaseFilter } from '../components/ReleaseFilters'
 import { TREND_DIMS } from '../data/types'
 import type { TrendDim } from '../data/types'
-import { originName, pct, titleName } from '../data/select'
+import { originName, pct } from '../data/select'
 import { byGroupOrder, groupColor, groupLabel } from '../data/design'
-import { CatToggle, PageHead, Select, Status, Tabs, TitleLink, useCat } from '../components/ui'
+import { CatToggle, PageHead, Select, Status, Tabs, useCat } from '../components/ui'
 import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
 import { seasonality, shareSeries } from '../data/calc'
-import { useQueryParam } from '../router'
+import { href, useQueryParam } from '../router'
 import { ShareBar } from '../components/ShareBar'
+import { GenresPart } from './Genres'
+import { OverseasPart } from './Overseas'
 
 const DIM_LABEL: Record<TrendDim, string> = {
   group: '產地類型', origin: '產地', form: '形式', genres: '細類型', themes: '主題', original: '原創', age: '上架時距',
 }
 const MULTI: TrendDim[] = ['genres', 'themes']
 
-export default function Trends() {
+export default function OriginsAndGenres() {
+  return (
+    <>
+      <PageHead title="產地與類型" note="各產地、各類型這幾年占多少名額、撐得多久，以及台灣作品在國外的成績。">
+        <CatToggle />
+      </PageHead>
+      <Tabs tabs={[
+        { key: 'line', label: '名額走勢', content: <TrendPart part="line" /> },
+        { key: 'season', label: '季節', content: <TrendPart part="season" /> },
+        { key: 'genre', label: '類型×產地', content: <GenresPart part="genre" /> },
+        { key: 'life', label: '類型生命曲線', content: <GenresPart part="life" /> },
+        { key: 'overseas', label: '台劇出海', content: <OverseasPart /> },
+      ]} />
+    </>
+  )
+}
+
+function TrendPart({ part }: { part: 'line' | 'season' }) {
   const [cat] = useCat()
   const [dim, setDim] = useQueryParam('dim', 'group')
   const [level, setLevel] = useQueryParam('level', 'year')
@@ -40,7 +61,6 @@ export default function Trends() {
     return lv.keys.indexOf(lvl === 'year' ? String(Number(k) - 1) : `${Number(k.slice(0, 4)) - 1}${k.slice(4)}`)
   }
   const block = lv[cat]
-  const byId = new Map(data.titles.map(t => [t.id, t]))
   const values = Object.entries(block.dims[d])
     .map(([k, s]) => ({ k, s, total: s.slots.reduce((a, b) => a + b, 0) }))
     .sort((a, b) => b.total - a.total)
@@ -70,18 +90,15 @@ export default function Trends() {
   const partial = lvl !== 'month' && lv.days[last] < (lvl === 'year' ? 360 : 89)
   return (
     <>
-      <PageHead title="產地趨勢"
-        note={<>名額佔比＝該類作品佔了多少日榜位置。{MULTI.includes(d) ? '一部作品可有多個類型或主題，佔比加總會超過 100%。' : ''}只算 2023 年起（之前日榜計算方式不同）。{filterLabel(filter) ? `只看${filterLabel(filter)}的作品。${FILTER_NOTE}` : ''}{partial ? `最新一期還沒結束，跟去年同期比的是去年整${lvl === 'year' ? '年' : '季'}，季節性強的組會有偏差；要比同樣日子請用「近期走勢」選期間。` : ''}</>}>
-        <CatToggle />
+      <div className="controls filter-row">
         {filterControls}
         <Select label="面向" value={d} onChange={setDim} options={TREND_DIMS.map(x => ({ value: x, label: DIM_LABEL[x] }))} />
-        <Select label="單位" value={level} onChange={setLevel} options={[{ value: 'year', label: '年' }, { value: 'quarter', label: '季' }, { value: 'month', label: '月' }]} />
+        {part === 'line' && <Select label="單位" value={level} onChange={setLevel} options={[{ value: 'year', label: '年' }, { value: 'quarter', label: '季' }, { value: 'month', label: '月' }]} />}
         <Select label="顯示" value={topN} onChange={setTopN} options={['5', '8', '12', '20'].map(n => ({ value: n, label: `前 ${n} 名` }))} />
-      </PageHead>
+      </div>
+      {part === 'line' && <>
       <ShareBar title={`${keyLabel(lv.keys[last])}${partial ? '（到目前）' : ''}各產地類型占幾成名額（${block.slots[last]} 個名額）`}
         counts={latest} cat={cat} unit="個名額" prev={prevLatest} prevLabel={pl >= 0 ? `去年同期（${keyLabel(lv.keys[pl])}）` : ''} />
-      <Tabs tabs={[
-        { key: 'line', label: '走勢', content: <>
       <div className="chart-head">
         <h2>名額佔比（{unitWord}，前 {lines.length} 名）</h2>
         <DownloadCsv name={`趨勢-${cat}-${DIM_LABEL[d]}-${unitWord}`} header={[lvl === 'month' ? '月份' : lvl === 'quarter' ? '季' : '年份', ...lines.map(l => l.label)]}
@@ -91,19 +108,6 @@ export default function Trends() {
         {lineGroups.length > 1 && <p className="muted small">第 {i + 1} 組（{group.map(l => l.label).join('、')}）</p>}
         <LineChart label={`${DIM_LABEL[d]}名額佔比，第 ${i + 1} 組`} x={lv.keys} min={0} max={yMax} ticks={yTicks} fmt={pctFmt} lines={group} />
       </div>)}
-        </> },
-        { key: 'season', label: '季節', content: <>
-      <div className="chart-head">
-        <h2>季節曲線（各年同月平均）</h2>
-        <DownloadCsv name={`季節曲線-${cat}-${DIM_LABEL[d]}`} header={['月份', ...seasonLines.map(l => l.label)]} rows={linesToRows(months, seasonLines)} />
-      </div>
-      {seasonGroups.map((group, i) => <div key={group[0].key}>
-        {seasonGroups.length > 1 && <p className="muted small">第 {i + 1} 組（{group.map(l => l.label).join('、')}）</p>}
-        <LineChart label={`${DIM_LABEL[d]}的季節曲線，第 ${i + 1} 組`} x={months} min={0} max={sMax} ticks={[0, sMax / 2, sMax]} fmt={pctFmt} lines={group} />
-      </div>)}
-      <p className="muted small">每個月份取各年同月名額佔比的平均，缺資料的月份不算；看寒暑假、年底是否有固定變化。</p>
-        </> },
-        { key: 'table', label: `${unitWord.slice(1)}數字`, content: <>
       <div className="scroll-x">
         <table className="trend">
           <thead>
@@ -135,18 +139,19 @@ export default function Trends() {
           </tbody>
         </table>
       </div>
-        </> },
-        { key: 'tops', label: lvl === 'quarter' ? '各季前 10' : '各年前 10', content: lvl !== 'month' && <>
-          <div className="year-tops">
-            {lv.keys.map((k, i) => (
-              <div key={k}>
-                <h3>{keyLabel(k)}</h3>
-                <ol className="compact">{block.top[i].map(id => <li key={id}><TitleLink id={id} name={titleName(byId.get(id))} cat={cat} /></li>)}</ol>
-              </div>
-            ))}
-          </div>
-                </> },
-      ]} />
+      <p className="muted small table-note">名額佔比＝該類作品佔了多少日榜位置。{MULTI.includes(d) ? '一部作品可有多個類型或主題，佔比加總會超過 100%。' : ''}只算 2023 年起（之前日榜計算方式不同）。{filterLabel(filter) ? `只看${filterLabel(filter)}的作品。${FILTER_NOTE}` : ''}{partial ? `最新一期還沒結束，跟去年同期比的是去年整${lvl === 'year' ? '年' : '季'}，季節性強的組會有偏差；` : ''}{partial && <>要比同樣日子，看<a href={href('/titles', { type: cat, period: lv.keys[last], tab: 'share' })}>歷年排行的各產地占比</a>。</>}各{lvl === 'month' ? '月' : lvl === 'quarter' ? '季' : '年'}最紅的作品看<a href={href('/titles', { type: cat, period: lv.keys[last] })}>歷年排行</a>。</p>
+      </>}
+      {part === 'season' && <>
+      <div className="chart-head">
+        <h2>季節曲線（各年同月平均）</h2>
+        <DownloadCsv name={`季節曲線-${cat}-${DIM_LABEL[d]}`} header={['月份', ...seasonLines.map(l => l.label)]} rows={linesToRows(months, seasonLines)} />
+      </div>
+      {seasonGroups.map((group, i) => <div key={group[0].key}>
+        {seasonGroups.length > 1 && <p className="muted small">第 {i + 1} 組（{group.map(l => l.label).join('、')}）</p>}
+        <LineChart label={`${DIM_LABEL[d]}的季節曲線，第 ${i + 1} 組`} x={months} min={0} max={sMax} ticks={[0, sMax / 2, sMax]} fmt={pctFmt} lines={group} />
+      </div>)}
+      <p className="muted small">每個月份取各年同月名額佔比的平均，缺資料的月份不算；看寒暑假、年底是否有固定變化。只算 2023 年起。{filterLabel(filter) ? `只看${filterLabel(filter)}的作品。${FILTER_NOTE}` : ''}</p>
+      </>}
     </>
   )
 }

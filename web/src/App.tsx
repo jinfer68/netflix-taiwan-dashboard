@@ -5,7 +5,6 @@ import Today from './pages/Today'
 import Recent from './pages/Recent'
 import Week from './pages/Week'
 import Trends from './pages/Trends'
-import Genres from './pages/Genres'
 import Titles from './pages/Titles'
 import TitlePage from './pages/TitlePage'
 import About from './pages/About'
@@ -16,12 +15,7 @@ import BoxMarket from './pages/BoxMarket'
 import BoxLegs from './pages/BoxLegs'
 import BoxFilmPage from './pages/BoxFilmPage'
 import BoxCompare from './pages/BoxCompare'
-import Records from './pages/Records'
-import Compare from './pages/Compare'
 import Supply from './pages/Supply'
-import OverseasPage from './pages/Overseas'
-import Release from './pages/Release'
-import ViewTime from './pages/ViewTime'
 
 /** 併掉的頁：舊網址帶著原本的條件轉到新頁的分頁籤 */
 function Moved({ to, tabs }: { to: string; tabs: Record<string, string> }) {
@@ -29,6 +23,16 @@ function Moved({ to, tabs }: { to: string; tabs: Record<string, string> }) {
   useEffect(() => {
     const q = Object.fromEntries(query)
     window.location.replace(href(to, { ...q, tab: tabs[q.tab ?? ''] ?? tabs[''] }))
+  }, [])
+  return null
+}
+
+/** 爆款紀錄 2026-12-26 併進歷年排行：榜別換成排序，類別、年份、產地類型照帶 */
+function RecordsMoved() {
+  const { query } = useRoute()
+  useEffect(() => {
+    const { type, year, group, board } = Object.fromEntries(query)
+    window.location.replace(href('/titles', { type, year, group, sort: board === 'longest_streak' ? 'streak' : 'no1' }))
   }, [])
   return null
 }
@@ -41,7 +45,6 @@ function Page({ path }: { path: string }) {
     case '/recent': return <Recent />
     case '/week': return <Week />
     case '/trends': return <Trends />
-    case '/genres': return <Genres />
     case '/titles': return <Titles />
     case '/about': return <About />
     case '/boxoffice': return <BoxWeek />
@@ -53,12 +56,13 @@ function Page({ path }: { path: string }) {
     case '/boxoffice/compare': return <BoxCompare />
     case '/boxoffice/origins': return <BoxOfficeWeekly />
     case '/theatrical': return <Theatrical />
-    case '/records': return <Records />
-    case '/compare': return <Compare />
+    case '/records': return <RecordsMoved />
+    case '/genres': return <Moved to="/trends" tabs={{ '': 'genre', life: 'life' }} />
+    case '/overseas': return <Moved to="/trends" tabs={{ '': 'overseas' }} />
+    case '/release': return <Moved to="/supply" tabs={{ '': 'month', orig: 'orig' }} />
+    case '/viewtime': return <Moved to="/supply" tabs={{ '': 'share', run: 'run' }} />
+    case '/compare': return <Moved to="/titles" tabs={{ '': 'curve' }} />
     case '/supply': return <Supply />
-    case '/overseas': return <OverseasPage />
-    case '/release': return <Release />
-    case '/viewtime': return <ViewTime />
     default: return <p className="status">找不到這個頁面。</p>
   }
 }

@@ -1,13 +1,13 @@
-// 台劇出海：台灣產地作品進了幾國的 Netflix 週榜前十、在各鄰國最好第幾名、全球非英語榜最好第幾名
+// 「產地與類型」頁的分頁籤（2026-12-26 由台劇出海頁併入）：台灣產地作品進了幾國的 Netflix 週榜前十、在各鄰國最好第幾名、全球非英語榜最好第幾名
 // 資料：overseas.json（build_web_data.build_overseas，來源 data/weekly/reach.json、global.json）
 import { useData } from '../data/load'
 import { originName, titleName } from '../data/select'
 import { groupColor } from '../data/design'
-import { CatToggle, Limit, PageHead, Status, Tabs, TitleLink, useCat } from '../components/ui'
+import { Limit, Status, TitleLink, useCat } from '../components/ui'
 import { DownloadCsv } from '../components/charts'
 import { LengthBar } from '../components/ShareBar'
 
-export default function OverseasPage() {
+export function OverseasPart() {
   const [cat] = useCat()
   const { data, error } = useData('overseas', 'titles')
   if (!data) return <Status error={error} />
@@ -21,11 +21,7 @@ export default function OverseasPage() {
   const maxY = Math.max(1, ...years.map(([, v]) => v.titles))
   return (
     <>
-      <PageHead title="台劇出海" note={`台灣產地的${cat === 'tv' ? '節目' : '電影'}在台灣以外的國家也進了 Netflix 週榜前十。資料 ${overseas.first_week} 至 ${overseas.through}，Netflix 官方各國週榜。`}>
-        <CatToggle />
-      </PageHead>
-      <Tabs tabs={[
-        { key: 'titles', label: '出海作品', content: <>
+      <p className="muted small">{`台灣產地的${cat === 'tv' ? '節目' : '電影'}在台灣以外的國家也進了 Netflix 週榜前十。資料 ${overseas.first_week} 至 ${overseas.through}，Netflix 官方各國週榜。`}</p>
       <div className="chart-head">
         <h2>出海作品（依最多同時進幾國排序）</h2>
         <DownloadCsv name={`台劇出海-${cat}`} header={['作品', '最多同時進幾國', '國外上榜週數', '台灣週榜最佳', '全球非英語榜最佳', ...nb.map(originName)]}
@@ -53,8 +49,6 @@ export default function OverseasPage() {
         )}</Limit>
       )}
       <p className="muted small">「同時進幾國」含台灣；只在台灣上榜的不算出海。鄰國欄是那個國家週榜的最好名次，空白＝沒進前十。沒有作品編號的片（只出現在國外榜、台灣沒上榜）以英文片名顯示。</p>
-        </> },
-        { key: 'years', label: '每年幾部', content: <>
       <h2>每年有幾部台灣作品出海（節目＋電影）</h2>
       <div className="scroll-x">
         <table>
@@ -67,8 +61,6 @@ export default function OverseasPage() {
         </table>
       </div>
       <p className="muted small">年份＝第一次在國外上榜的那週。2021 年從 7 月才有各國資料。</p>
-        </> },
-      ]} />
     </>
   )
 }

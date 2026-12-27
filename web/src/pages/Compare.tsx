@@ -1,4 +1,5 @@
-// 上榜曲線對照（2026-12-07 由「作品比較」改名）：2–4 部作品從各自首次上榜那天對齊，疊在一起比名次走勢（網址 #/compare?ids=t0477,t1575）
+// 上榜曲線對照（2026-12-07 由「作品比較」改名）：2–4 部作品從各自首次上榜那天對齊，疊在一起比名次走勢（網址 #/titles?tab=curve&ids=t0477,t1575）
+// 2026-12-27 併進歷年排行，是那頁的分頁籤；舊網址 #/compare 由 App.tsx 轉過去
 // 找作品（2026-11-30 使用者：原本只能打字很難查）：用類別、產地類型、上榜期間、排序按鈕篩出候選清單，按「加入」就好
 import { useMemo, useState } from 'react'
 import { useData } from '../data/load'
@@ -9,14 +10,14 @@ import { periodStats, resolvePeriod } from '../data/period'
 import { PeriodPicker, usePeriodParam } from '../components/Period'
 import { alignedCurves } from '../data/calc'
 import { DownloadCsv, LineChart, linesToRows } from '../components/charts'
-import { GroupTag, Limit, PageHead, Status, TitleLink } from '../components/ui'
+import { GroupTag, Limit, Status, TitleLink } from '../components/ui'
 import { LengthBar } from '../components/ShareBar'
 import { useQueryParam } from '../router'
 
 const MAX = 4
 const DAYS = 60
 
-export default function Compare() {
+export function ComparePart() {
   const [idsRaw, setIds] = useQueryParam('ids', '')
   const [q, setQ] = useState('')
   const [allChips, setAllChips] = useState(false)
@@ -106,7 +107,7 @@ export default function Compare() {
   )
   return (
     <>
-      <PageHead title="上榜曲線對照" note={`挑 2–${MAX} 部作品，把各自第一次上榜那天對齊成第 1 天，疊在一起看誰衝得高、撐得久。節目和電影可以混著比。`} />
+      <p className="muted">挑 2–{MAX} 部作品，把各自第一次上榜那天對齊成第 1 天，疊在一起看誰衝得高、撐得久。節目和電影可以混著比。</p>
       {picked.length === 0 && finderEl}
       {picked.length === 0 ? <p className="muted">還沒選作品。從上面的清單按「加入」，或在作品頁點「跟成績接近的作品對照上榜曲線」。</p> : (
         <>

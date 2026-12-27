@@ -19,8 +19,9 @@ for(const [selected,available] of [[5,20],[8,20],[12,20],[20,20],[20,7]]){
  '../components/ui':{useCat:()=>['tv'],CatToggle:()=>null,PageHead:children,Select:()=>null,Status:()=>null,TitleLink:()=>null,Tabs:({tabs})=>React.createElement(React.Fragment,null,...tabs.map(t=>t.content))},
  '../components/charts':{LineChart:p=>{charts.push(p);return null},DownloadCsv:p=>{csv.push(p);return null},linesToRows:(x,l)=>x.map(v=>[v,...l.map(()=>0)]),pctFmt:String},
  '../data/calc':{seasonality:()=>Array(12).fill(.1),shareSeries:()=>[.1,.2]},
- '../router':{useQueryParam:(k,d)=>[k==='top'?String(selected):k==='dim'?'origin':d,()=>{}]},
- '../components/ShareBar':{ShareBar:()=>null}
+ '../router':{href:()=>'#',useQueryParam:(k,d)=>[k==='top'?String(selected):k==='dim'?'origin':d,()=>{}]},
+ '../components/ShareBar':{ShareBar:()=>null},
+ './Genres':{GenresPart:()=>null},'./Overseas':{OverseasPart:()=>null}
  };
  const env={exports:{},require:n=>Object.prototype.hasOwnProperty.call(mocks,n)?mocks[n]:req(n)};
  vm.runInNewContext(code,env);renderToStaticMarkup(React.createElement(env.exports.default));

@@ -1,13 +1,13 @@
-// 近期走勢（預設最近 30 天，可改任意期間 ?period=）：期間排行（預設分頁，?g= 篩產地類型）、名次矩陣（前 8 名走勢、每日名額佔比 2026-12-07 拿掉）
+// 近期排行（2026-12-26 由「近期走勢」改名；預設最近 30 天，選單只給最近幾天、幾個月與自訂日期，整年和更早的到歷年排行查；舊網址的 ?period= 仍可用）：期間排行（預設分頁，?g= 篩產地類型）、名次矩陣（前 8 名走勢、每日名額佔比 2026-12-07 拿掉）
 import { useMemo } from 'react'
 import { useData } from '../data/load'
 import { titleName } from '../data/select'
-import { lastYearPeriod, resolvePeriod } from '../data/period'
-import { PeriodPicker, usePeriodParam } from '../components/Period'
+import { groupSlots, lastYearPeriod, resolvePeriod } from '../data/period'
+import { RecentPicker, usePeriodParam } from '../components/Period'
 import { byGroupOrder, groupColor, groupLabel } from '../data/design'
 import { CatToggle, GroupTag, Limit, PageHead, Select, Status, Tabs, TitleLink, useCat } from '../components/ui'
 import { DownloadCsv } from '../components/charts'
-import { useQueryParam } from '../router'
+import { href, useQueryParam } from '../router'
 import { LengthBar, ShareBar } from '../components/ShareBar'
 
 const MATRIX_DAYS = 62   // 名次矩陣最多列幾天（期間更長時只列最後這幾天）
@@ -24,8 +24,6 @@ export default function Recent() {
     const period = resolvePeriod(daily, periodRaw)
     const idx = period.idx
     const agg = new Map<string, { score: number; days: number; best: number }>()
-    const group: Record<string, number> = {}
-    let slots = 0
     idx.forEach(i => (daily[cat][i] ?? []).forEach((id, pos) => {
       if (!id) return
       const a = agg.get(id) ?? { score: 0, days: 0, best: 99 }
@@ -33,17 +31,11 @@ export default function Recent() {
       a.days += 1
       a.best = Math.min(a.best, pos + 1)
       agg.set(id, a)
-      const g = byId.get(id)?.group ?? 'other'
-      group[g] = (group[g] ?? 0) + 1
-      slots += 1
     }))
+    const group = groupSlots(daily, byId, cat, idx)
+    const slots = Object.values(group).reduce((a, b) => a + b, 0)
     const prevP = lastYearPeriod(daily, period)
-    const prevGroup: Record<string, number> = {}
-    prevP?.idx.forEach(i => (daily[cat][i] ?? []).forEach(id => {
-      if (!id) return
-      const g = byId.get(id)?.group ?? 'other'
-      prevGroup[g] = (prevGroup[g] ?? 0) + 1
-    }))
+    const prevGroup = prevP ? groupSlots(daily, byId, cat, prevP.idx) : {}
     const rows = [...agg.entries()].sort((a, b) => b[1].score - a[1].score)
     return { period, prevP, prevGroup, idx, rows, byId, group, slots }
   }, [data, cat, periodRaw])
@@ -51,9 +43,9 @@ export default function Recent() {
   const { daily } = data
   return (
     <>
-      <PageHead title={view.period.label} note={view.idx.length ? `${view.period.from} 至 ${view.period.to}，共 ${view.idx.length} 個有資料的日子` : '這段期間沒有資料'}>
+      <PageHead title={`近期排行：${view.period.label}`} note={<>{view.idx.length ? `${view.period.from} 至 ${view.period.to}，共 ${view.idx.length} 個有資料的日子。` : '這段期間沒有資料。'}要查整年或更早的，到<a href={href('/titles', { type: cat, period: /^(year|quarter)$/.test(view.period.unit) ? periodRaw : daily.dates[daily.dates.length - 1].slice(0, 4) })}>歷年排行</a>。</>}>
         <CatToggle />
-        <PeriodPicker daily={daily} value={periodRaw} onChange={setPeriod} allowAll={false} />
+        <RecentPicker daily={daily} value={periodRaw} onChange={setPeriod} />
       </PageHead>
       <ShareBar title={`這 ${view.idx.length} 天 ${view.slots} 個名額，各產地占幾成`} counts={view.group} cat={cat} unit="個名額"
         prev={view.prevP ? view.prevGroup : null} prevLabel={view.prevP ? `去年同期（${view.prevP.from} 至 ${view.prevP.to}）` : ''} />

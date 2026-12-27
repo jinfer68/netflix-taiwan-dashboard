@@ -1,11 +1,11 @@
-// 觀看時間份量（2026-12-14）：官方排名是觀看次數（觀看時數 ÷ 已上架片長），會放大短作品、壓低長劇與播到後段的週播劇。
-// 這頁把同一批作品換成觀看時數再比一次：各產地類型佔多少、開播後幾週次數和時數怎麼走。都是從日榜名次推算（strength.json）。
+// 「上架與續航」頁的兩個分頁籤（2026-12-26 由觀看時間份量頁〔2026-12-14〕併入）：官方排名是觀看次數（觀看時數 ÷ 已上架片長），會放大短作品、壓低長劇與播到後段的週播劇。
+// 這裡把同一批作品換成觀看時數再比一次：各產地類型佔多少、開播後幾週次數和時數怎麼走。都是從日榜名次推算（strength.json）。
 // 只算 2023 年起；比較用的作品只取片長查得到的（兩欄同一批，才是同一把尺），涵蓋率寫在頁面上。
 import { useMemo } from 'react'
 import { useData } from '../data/load'
 import type { Cat, Strength, Title } from '../data/types'
 import { byGroupOrder, groupColor, groupLabel } from '../data/design'
-import { CatToggle, Limit, PageHead, Select, Status, Tabs, useCat } from '../components/ui'
+import { Limit, Select, Status, useCat } from '../components/ui'
 import { DownloadCsv, LineChart } from '../components/charts'
 import { LengthBar } from '../components/ShareBar'
 import { useQueryParam } from '../router'
@@ -72,9 +72,10 @@ function trajectories(st: Strength, titles: Map<string, Title>, f: ReleaseFilter
     .filter(x => x.n >= MIN_TITLES).sort((a, b) => b.n - a.n)
 }
 
-export default function ViewTime() {
+export function ViewTimePart({ part }: { part: 'share' | 'run' }) {
   const [cat] = useCat()
-  const [year, setYear] = useQueryParam('year', '')
+  const [yearRaw, setYear] = useQueryParam('year', '')
+  const year = /^\d{4}$/.test(yearRaw) ? yearRaw : ''   // 「哪類撐得久」的逐年比較（all）在這裡當成全部年份
   const [filter, filterControls] = useReleaseFilter(cat)
   const { data, error } = useData('strength', 'titles')
   const byId = useMemo(() => (data ? new Map(data.titles.map(t => [t.id, t])) : null), [data])
@@ -94,13 +95,12 @@ export default function ViewTime() {
   const top = Math.max(2, ...lines.flatMap(l => l.values.filter((v): v is number => v != null)))
   return (
     <>
-      <PageHead title="觀看時間份量" note={`官方排名比的是「看完幾次」，長劇要看完全部才算一次、週播劇播越多集分母越大。換成觀看時數，看觀眾的時間實際花在哪裡。${scope}。`}>
-        <CatToggle />
-        <Select label="年份" value={year} onChange={setYear} options={[{ value: '', label: `${data.strength.from.slice(0, 4)} 年起` }, ...years.map(y => ({ value: y, label: y }))]} />
+      <div className="controls filter-row">
+        {part === 'share' && <Select label="年份" value={year} onChange={setYear} options={[{ value: '', label: `${data.strength.from.slice(0, 4)} 年起` }, ...years.map(y => ({ value: y, label: y }))]} />}
         {filterControls}
-      </PageHead>
-      <Tabs tabs={[
-        { key: 'share', label: '各類佔比', content: <>
+      </div>
+      <p className="muted small">{`官方排名比的是「看完幾次」，長劇要看完全部才算一次、週播劇播越多集分母越大。換成觀看時數，看觀眾的時間實際花在哪裡。${part === 'share' ? `${scope}。` : ''}`}</p>
+      {part === 'share' && <>
           <div className="chart-head">
             <h2>各產地類型佔前十的比例：觀看次數 vs 觀看時數</h2>
             <DownloadCsv name={`觀看時間份量-${cat}-${year || 'all'}`} header={['產地類型', '觀看次數佔比%', '觀看時數佔比%', '作品數']}
@@ -123,8 +123,8 @@ export default function ViewTime() {
             </table></div>
           )}</Limit>
           <p className="muted small">只算片長查得到的作品（佔這段期間觀看次數的 {sh.coverage.toFixed(0)}%），兩欄是同一批作品。{cat === 'film' ? '電影片長固定，次數和時數的差別只來自片長長短。' : ''}{STRENGTH_NOTE}{FILTER_NOTE}</p>
-        </> },
-        ...(cat === 'tv' ? [{ key: 'run', label: '開播後走勢', content: tr.length === 0 ? <p className="muted">這組篩選的新片不夠（每種上架方式至少 {MIN_TITLES} 部）。</p> : <>
+      </>}
+      {part === 'run' && (tr.length === 0 ? <p className="muted">這組篩選的新片不夠（每種上架方式至少 {MIN_TITLES} 部）。</p> : <>
           <div className="chart-head">
             <h2>新片開播後每週是第 1 週的幾倍（中位數）</h2>
             <DownloadCsv name="觀看時間份量-開播後走勢" header={['開播後', ...lines.map(l => l.label)]}
@@ -136,8 +136,7 @@ export default function ViewTime() {
             {tr.map(t => `${t.kind} ${t.n} 部`).join('、')}（{data.strength.from} 後第一次上榜的新片）。灰線是觀看次數、彩色線是觀看時數；
             週播劇每週多幾集，片長分母變大，所以次數往下、時數往上。整週掉出日榜就不再算（不知道榜外多少），後面幾週只剩撐得住的作品。
           </p>
-        </> }] : []),
-      ]} />
+        </>)}
     </>
   )
 }

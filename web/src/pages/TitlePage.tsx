@@ -90,7 +90,7 @@ export default function TitlePage({ id }: { id: string }) {
               <div><dt>檔期</dt><dd>{m.runs} 段{m.comeback ? `；回榜最好第 ${m.comeback.best} 名（${m.comeback.start} 起 ${m.comeback.days} 天）` : ''}</dd></div>
             </dl>
             {sims.length > 0 && (
-              <p><a href={href('/compare', { ids: [t.id, ...sims.map(x => x.id)].join(',') })}>跟成績接近的作品對照上榜曲線 →</a></p>
+              <p><a href={href('/titles', { tab: 'curve', ids: [t.id, ...sims.map(x => x.id)].join(',') })}>跟成績接近的作品對照上榜曲線 →</a></p>
             )}
             {sims.length > 0 && (
               <p>成績接近：{sims.map((x, i) => <span key={x.id}>{i ? '、' : ''}<TitleLink id={x.id} name={titleName(x)} cat={x.type} /> <span className="muted small">{x.stats.score} 分・{x.stats.days} 天</span></span>)}</p>

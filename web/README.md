@@ -21,13 +21,13 @@ python scripts/check_web_data.py
 | `titles.json` | 全部作品的詳細資料與統計 | 1.8 MB |
 | `boxoffice_weekly.json` | 台灣院線週報：近 12 週票房 Top 10、每年與每月各國別票房、資料截止週與缺漏週 | 36 KB（2026-11-28） |
 | `boxoffice_index.json` | 院線全片索引（查電影、比較片單）：`cols` 是欄位順序、`films` 每列一部；`genres`、`broad` 是類型名稱表，列裡存編號；沒查過類型為 null。見 `scripts/boxoffice_index.py` | 約 1 MB（2026-12-25） |
-| `overseas.json` | 台劇出海頁：台灣產地作品進了幾國前十、各鄰國最佳名次、全球非英語榜最佳名次、每年出海部數 | 20 KB（2026-11-28） |
+| `overseas.json` | 「產地與類型」頁的台劇出海：台灣產地作品進了幾國前十、各鄰國最佳名次、全球非英語榜最佳名次、每年出海部數 | 20 KB（2026-11-28） |
 | `lifecycle.json` | 作品頁「跟同類比」：同類別、同產地類型作品首次上榜後 45 天的名次中位數與 25%／75% | 20 KB（2026-11-28） |
-| `records.json` | 爆款紀錄頁：最長霸榜、最快登頂、最強回榜、最長連續在榜（每類別各一張榜） | 300 KB（2026-11-28） |
+| `records.json` | 爆款紀錄（該頁 2026-12-26 併進歷年排行，前端改用 `titles.json` 的 `metrics.no1_streak`，不再載入這個檔；仍產生給 `check_web_data.py` 驗收）：最長霸榜、最快登頂、最強回榜、最長連續在榜（每類別各一張榜） | 300 KB（2026-11-28） |
 | `theatrical.json` | 「院線到串流」頁：票房級距 × 台灣榜表現、院線到上榜天數分布 | 3 KB（2026-11-28） |
-| `strength.json` | 觀看強度（推算，2023 年起）：每週每部作品 `[id, 觀看次數指數, 觀看時數指數]`（時數查不到片長為 `null`），附校正曲線 `params.{tv,film}.points／weekday／accuracy`；作品頁「觀看強度」、歷年排行排序、「觀看時間份量」頁用。`check_web_data.py` 第 8 項驗收 | 160 KB（2026-12-14） |
+| `strength.json` | 觀看強度（推算，2023 年起）：每週每部作品 `[id, 觀看次數指數, 觀看時數指數]`（時數查不到片長為 `null`），附校正曲線 `params.{tv,film}.points／weekday／accuracy`；作品頁「觀看強度」、歷年排行排序、「上架與續航」頁用。`check_web_data.py` 第 8 項驗收 | 160 KB（2026-12-14） |
 
-首頁只需要 `today.json` 與 `meta.json`；`titles.json`、`daily.json` 等使用者進入長期資料庫或作品頁時再載入，`weekly.json`、`global.json` 在「上週對照」頁再載入，`trends.json` 在趨勢與類型頁載入。
+首頁只需要 `today.json` 與 `meta.json`；`titles.json`、`daily.json` 等使用者進入長期資料庫或作品頁時再載入，`weekly.json`、`global.json` 在「上週對照」頁再載入，`overseas.json` 在「產地與類型」頁、`strength.json` 在歷年排行與「上架與續航」頁載入；`trends.json` 前端不載入，給 `check_web_data.py` 驗收。
 
 ## 共通約定
 

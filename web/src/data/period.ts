@@ -93,6 +93,17 @@ export function periodOptions(daily: Daily): { year: string[]; quarter: string[]
   }
 }
 
+/** 期間內各產地類型占了幾個名額（一部作品在榜一天算一個） */
+export function groupSlots(daily: Daily, byId: Map<string, Title>, cat: Cat, idx: number[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  idx.forEach(i => (daily[cat][i] ?? []).forEach(id => {
+    if (!id) return
+    const g = byId.get(id)?.group ?? 'other'
+    out[g] = (out[g] ?? 0) + 1
+  }))
+  return out
+}
+
 export interface PeriodStat {
   score: number
   days: number
@@ -100,6 +111,8 @@ export interface PeriodStat {
   first: string
   last: string
   streak: number     // 期間內最長連續在榜（相鄰的有資料日子；與今日頁的連續天數同一口徑）
+  no1: number        // 期間內最長連續第 1 名（日曆上相鄰才算連續，與 title_metrics.longest_streak_at 同一口徑）
+  no1Start: string | null
 }
 
 /** 期間內每部作品的積分、天數、最佳名次 */
@@ -107,10 +120,11 @@ export function periodStats(daily: Daily, cat: Cat, idx: number[]): Map<string, 
   const out = new Map<string, PeriodStat>()
   const lastSeen = new Map<string, number>()   // 作品上一次在榜是 idx 的第幾個
   const run = new Map<string, number>()
+  let reign = { id: '', i: -2, n: 0, start: '' }   // 目前這段霸榜（每天只有一部第 1 名）
   idx.forEach((i, k) => (daily[cat][i] ?? []).forEach((id, pos) => {
     if (!id) return
     const d = daily.dates[i]
-    const s = out.get(id) ?? { score: 0, days: 0, best: 99, first: d, last: d, streak: 0 }
+    const s = out.get(id) ?? { score: 0, days: 0, best: 99, first: d, last: d, streak: 0, no1: 0, no1Start: null }
     s.score += 10 - pos
     s.days += 1
     s.best = Math.min(s.best, pos + 1)
@@ -119,6 +133,10 @@ export function periodStats(daily: Daily, cat: Cat, idx: number[]): Map<string, 
     run.set(id, r)
     lastSeen.set(id, k)
     s.streak = Math.max(s.streak, r)
+    if (pos === 0) {
+      reign = reign.id === id && reign.i === i - 1 ? { ...reign, i, n: reign.n + 1 } : { id, i, n: 1, start: d }
+      if (reign.n > s.no1) { s.no1 = reign.n; s.no1Start = reign.start }
+    }
     out.set(id, s)
   }))
   return out

@@ -6,17 +6,13 @@ import type { Cat } from '../data/types'
 import { CAT_LABEL } from '../data/select'
 import { SITE_NAME, groupColor, groupLabel } from '../data/design'
 
-// 導覽：4 大類，各自展開子頁（2026-11-30 使用者決定：放側邊、依讀者想問的問題分組、可改名）
+// 導覽（2026-12-26 使用者決定）：分成「近期查詢」與「長期研究」兩大類，全部攤開。同日再把長期研究 8 頁併成 4 頁、12-27 併成 3 頁（使用者：多餘的頁太多），併掉的舊網址由 App.tsx 轉過去
 export const NAV: { zone: string; ask: string; items: { path: string; label: string }[] }[] = [
-  { zone: '現在在看什麼', ask: '這幾天大家在 Netflix 看什麼', items: [
-    { path: '/', label: '今日' }, { path: '/recent', label: '近期走勢' }, { path: '/week', label: '週榜對照' }] },
-  // 2026-12-07 使用者：「作品搜尋」其實是排行、不該叫搜尋；「作品比較」名字看不出功能 → 改名、大類改叫排行與紀錄
-  { zone: '排行與紀錄', ask: '哪些作品最紅、誰撐得久', items: [
-    { path: '/titles', label: '歷年排行' }, { path: '/records', label: '爆款紀錄' }, { path: '/compare', label: '上榜曲線對照' }] },
-  { zone: '看趨勢', ask: '幾年下來什麼變了', items: [
-    { path: '/trends', label: '產地趨勢' }, { path: '/genres', label: '類型分布' }, { path: '/supply', label: '哪類撐得久' },
-    { path: '/overseas', label: '台劇出海' }, { path: '/release', label: '上架時機與原創' },
-    { path: '/viewtime', label: '觀看時間份量' }] },
+  { zone: '近期查詢', ask: '今天、這週、最近幾個月', items: [
+    { path: '/', label: '今日榜' }, { path: '/recent', label: '近期排行' }, { path: '/week', label: '官方週榜' }] },
+  // 2026-12-07 使用者：「作品搜尋」其實是排行、不該叫搜尋；「作品比較」名字看不出功能 → 歷年排行、上榜曲線對照
+  { zone: '長期研究', ask: '幾年累積的排行、比較與趨勢', items: [
+    { path: '/titles', label: '歷年排行' }, { path: '/trends', label: '產地與類型' }, { path: '/supply', label: '上架與續航' }] },
 ]
 
 // 院線票房（2026-12-07 使用者：院線不該是串流榜底下的小欄位，改成平行的大分頁；讀者偏發行、戲院、片商）
@@ -43,6 +39,11 @@ function zoneOf(path: string) {
   return [...NAV, ...BOX_NAV].find(g => g.items.some(it => it.path === path))
 }
 
+/** 一類的子頁連結 */
+function NavLinks({ items, path, link }: { items: { path: string; label: string }[]; path: string; link: (p: string) => string }) {
+  return <>{items.map(it => <a key={it.path} href={link(it.path)} className={path === it.path ? 'active' : ''}>{it.label}</a>)}</>
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { path, query } = useRoute()
   const type = query.get('type')
@@ -53,6 +54,11 @@ export function Layout({ children }: { children: ReactNode }) {
     : '資料：Netflix 台灣每日 Top 10、Netflix 官方週榜；作品資料來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.'
   const link = (p: string) => href(p, { type })
   const mainRef = useRef<HTMLElement>(null)
+  const subRef = useRef<HTMLElement>(null)
+  useEffect(() => {   // 手機子頁列放不下時，捲到目前這頁，不然看不出自己在哪
+    const row = subRef.current, on = row?.querySelector<HTMLElement>('a.active')
+    if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2
+  }, [path])
   useEffect(() => {   // 表格內容會隨篩選、分頁籤改變，所以盯著 main 的變動重新判斷數字欄
     const el = mainRef.current
     if (!el) return
@@ -80,13 +86,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <a className="zone-link" href={link(g.items[0].path)} aria-current={open ? 'true' : undefined}>
                   {g.zone}{g.ask && <small>{g.ask}</small>}
                 </a>
-                {(open || section.key === 'box') && (   /* 院線只有 6 頁，全部攤開 */
-                  <div className="subnav">
-                    {g.items.map(it => (
-                      <a key={it.path} href={link(it.path)} className={path === it.path ? 'active' : ''}>{it.label}</a>
-                    ))}
-                  </div>
-                )}
+                <div className="subnav"><NavLinks items={g.items} path={path} link={link} /></div>
               </div>
             )
           })}
@@ -97,10 +97,8 @@ export function Layout({ children }: { children: ReactNode }) {
         </p>
       </aside>
       {current && (   /* 手機：大類一排、子頁第二排 */
-        <nav className="subnav-mobile" aria-label="子頁">
-          {current.items.map(it => (
-            <a key={it.path} href={link(it.path)} className={path === it.path ? 'active' : ''}>{it.label}</a>
-          ))}
+        <nav className="subnav-mobile" aria-label="子頁" ref={subRef}>
+          <NavLinks items={current.items} path={path} link={link} />
         </nav>
       )}
       <main ref={mainRef}>{children}</main>

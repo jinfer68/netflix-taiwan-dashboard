@@ -1,3 +1,5 @@
+// 上架與續航（2026-12-26 使用者：多餘的頁太多）：哪類撐得久、上架時機與原創（Release.tsx）、觀看時間份量（ViewTime.tsx）併成一頁的分頁籤，舊網址由 App.tsx 轉過來
+// 這個檔是頁面本身，加上「哪類撐得久」；逐年表收進年份選單的「逐年比較」（?year=all，舊的 ?tab=trend 也會打開它）
 // 哪類撐得久：每部作品當年平均在榜幾天（2026-12-01 角色測試後改白話：原本只給「名額占比 ÷ 作品數占比」的供需比，讀者看不懂）
 // 平均天數＝該組當年的名額數（一部作品在榜一天算一天）÷ 當年上過榜的作品數；跨年的作品在兩年各算一次。
 // 只算 2023 年起（2026-12-01 使用者決定：之前日榜計算方式不同，混在一起會偏）。
@@ -14,6 +16,8 @@ import { useQueryParam } from '../router'
 import { COMPARE_FROM, FILTER_NOTE, filterLabel, matchFilter } from '../data/filters'
 import type { ReleaseFilter } from '../data/filters'
 import { useReleaseFilter } from '../components/ReleaseFilters'
+import { ReleasePart } from './Release'
+import { ViewTimePart } from './ViewTime'
 
 type Dim = 'group' | 'genres' | 'themes' | 'form'
 const DIMS: Record<Dim, string> = { group: '產地類型', genres: '細類型', themes: '主題', form: '形式' }
@@ -51,10 +55,30 @@ function compute(daily: Daily, titles: Title[], cat: Cat, dim: Dim, f: ReleaseFi
   return { years, all, per, days }
 }
 
-export default function Supply() {
+export default function ReleaseAndRun() {
+  const [cat] = useCat()
+  return (
+    <>
+      <PageHead title="上架與續航" note={`什麼時候上架容易突圍、哪類作品撐得久、觀眾的時間花在哪裡。只算 ${FROM_YEAR} 年起（之前日榜計算方式不同），不代表因果。`}>
+        <CatToggle />
+      </PageHead>
+      <Tabs tabs={[
+        { key: 'year', label: '哪類撐得久', content: <SupplyPart /> },
+        { key: 'month', label: '上架月份', content: <ReleasePart part="month" /> },
+        { key: 'orig', label: '原創與授權', content: <ReleasePart part="orig" /> },
+        { key: 'share', label: '觀看次數與時數', content: <ViewTimePart part="share" /> },
+        { key: 'run', label: '開播後走勢', content: cat === 'tv' && <ViewTimePart part="run" /> },
+      ]} />
+    </>
+  )
+}
+
+function SupplyPart() {
   const [cat] = useCat()
   const [dimRaw, setDim] = useQueryParam('dim', 'group')
   const [yearRaw, setYear] = useQueryParam('year', '')
+  const [tab] = useQueryParam('tab', '')
+  const byYear = yearRaw === 'all' || (tab === 'trend' && !yearRaw)
   const [filter, filterControls] = useReleaseFilter(cat)
   const { data, error } = useData('daily', 'titles')
   const dim = (dimRaw in DIMS ? dimRaw : 'group') as Dim
@@ -81,14 +105,13 @@ export default function Supply() {
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${d1(Math.abs(n))} 天`
   return (
     <>
-      <PageHead title="哪類撐得久" note={`一部作品在榜一天算一天，看每組作品當年平均在榜幾天。${years[yi]} 年${filterNote ? filterNote + '的' : '全部'}${cat === 'tv' ? '節目' : '電影'}平均 ${d1(base)} 天${partial ? '（今年還沒過完，天數會再增加）' : ''}。只算 ${FROM_YEAR} 年起（之前日榜計算方式不同）；一年少於 ${MIN_TITLES} 部的組不算。`}>
-        <CatToggle />
+      <div className="controls filter-row">
         <Select label="面向" value={dim} onChange={setDim} options={Object.entries(DIMS).map(([v, l]) => ({ value: v, label: l! }))} />
-        <Select label="年份" value={years[yi]} onChange={setYear} options={[...years].reverse().map(y => ({ value: y, label: y }))} />
+        <Select label="年份" value={byYear ? 'all' : years[yi]} onChange={setYear} options={[...[...years].reverse().map(y => ({ value: y, label: y })), { value: 'all', label: '逐年比較' }]} />
         {filterControls}
-      </PageHead>
-      <Tabs tabs={[
-        { key: 'year', label: `${years[yi]} 年`, content: <>
+      </div>
+      <p className="muted small">一部作品在榜一天算一天，看每組作品當年平均在榜幾天。{byYear ? `一年少於 ${MIN_TITLES} 部的組不算。` : `${years[yi]} 年${filterNote ? filterNote + '的' : '全部'}${cat === 'tv' ? '節目' : '電影'}平均 ${d1(base)} 天${partial ? '（今年還沒過完，天數會再增加）' : ''}。一年少於 ${MIN_TITLES} 部的組不算。`}</p>
+      {!byYear && <>
       <div className="chart-head">
         <h2>{years[yi]} 年各{DIMS[dim]}每部平均在榜幾天</h2>
         <DownloadCsv name={`哪類撐得久-${cat}-${DIMS[dim]}-${years[yi]}`} header={[DIMS[dim]!, '每部平均在榜天數', '比全部平均', '作品數', '供需比']}
@@ -113,8 +136,8 @@ export default function Supply() {
       </div>
       )}</Limit>
       <p className="muted small">{FILTER_NOTE}跨年在榜的作品，兩年各算一次。「比前一年」{partial ? '今年還沒過完，天數偏少，' : ''}看方向就好。</p>
-        </> },
-        { key: 'trend', label: '逐年', content: <>
+      </>}
+      {byYear && <>
       <div className="chart-head">
         <h2>逐年每部平均在榜天數</h2>
         <DownloadCsv name={`哪類撐得久-${cat}-${DIMS[dim]}-逐年`} header={[DIMS[dim]!, ...years]} rows={keys.map(k => [label(k), ...years.map((_, i) => { const a = avg(k, i); return a == null ? '' : d1(a) })])} />
@@ -135,9 +158,8 @@ export default function Supply() {
         </table>
       </div>
       )}</Limit>
-      <p className="muted small">紅字＝比當年全部平均久。一部作品可以有多個細類型或主題，所以同一部會算進好幾組。這頁只放數字，不代表因果。</p>
-        </> },
-      ]} />
+      <p className="muted small">紅字＝比當年全部平均久。一部作品可以有多個細類型或主題，所以同一部會算進好幾組。</p>
+      </>}
     </>
   )
 }
