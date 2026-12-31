@@ -5,14 +5,16 @@ import { useMemo, type ReactNode } from 'react'
 import type { BoxFilm, BoxOffice } from '../data/types'
 import { groupLabel } from '../data/design'
 import { Select } from '../components/ui'
-import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
+import { DownloadCsv, linesToRows, pctFmt } from '../components/charts'
+import { AsTable, Columns, Readout, usePick } from '../components/viz'
+import { GenreDots } from './BoxHits'
 import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
 import { NO_GENRE } from '../data/boxFilter'
 import './box.css'
 
 const HIT = 1e8
-const LINES = 4            // 走勢圖只畫總票房最高的幾類，其餘看表
+const MINIS = 12           // 小圖畫總票房最高的幾類，其餘看表
 const RUNNING_DAYS = 70    // 上映不到 10 週還在賣，不進中位數（與「長尾與跌幅」頁相同）
 const MIN_N = 5            // 少於 5 部不算中位數
 const label = (g: string) => (g === 'TW' ? '國片' : groupLabel(g, 'film'))
@@ -41,12 +43,10 @@ export function Genres({ box, part, sw }: { box: BoxOffice; part: 'share' | 'com
         median: done.length >= MIN_N ? med(done.map(total)) : null, mult: mult.length >= MIN_N ? med(mult) : null,
       }
     }).filter(r => r.films.length).sort((a, b) => b.sum - a.sum)
-    return { pool, years, yearAll, rows }
+    return { pool, years, yearAll, rows, cutoff }
   }, [box, group, all])
-  const { pool, years, yearAll, rows } = view
+  const { pool, years, yearAll, rows, cutoff } = view
   const share = (l: BoxFilm[], i: number) => (yearAll[i].length ? sum(l) / sum(yearAll[i]) : null)
-  const lines = rows.filter(r => r.g !== NO_GENRE).slice(0, LINES).map(r => ({ key: r.g, label: r.g, values: r.byYear.map(share) }))
-  const yMax = Math.min(1, Math.ceil(Math.max(0.1, ...lines.flatMap(l => l.values.map(v => v ?? 0))) * 10) / 10)
   const last = years[years.length - 1]
   const xKeys = years.map(y => (y === last ? `${y}*` : y))
   const find = (g: string, y?: string, min?: number) => href('/boxoffice/film', { genre: g, main: all || g === NO_GENRE ? '' : '1', group, from: y ?? '2018', to: y, min: String(min ?? box.film_min), sort: 'total' })
@@ -67,8 +67,8 @@ export function Genres({ box, part, sw }: { box: BoxOffice; part: 'share' | 'com
             <h2>{where}各類型票房占比（每年）</h2>
             <DownloadCsv name={`院線類型票房占比${group ? `-${label(group)}` : ''}`} header={['上映年', ...rows.map(r => r.g)]} rows={linesToRows(xKeys, rows.map(r => ({ key: r.g, label: r.g, values: r.byYear.map(share) })))} />
           </div>
-          <LineChart label="各類型票房占比" x={xKeys} min={0} max={yMax} ticks={[0, yMax / 2, yMax]} fmt={pctFmt} lines={lines} />
-          <div className="scroll-x"><table className="trend genre-table">{head}
+          <GenreMinis rows={rows.filter(r => r.g !== NO_GENRE).slice(0, MINIS).map(r => ({ g: r.g, href: find(r.g), values: r.byYear.map(share) }))} years={years} find={find} />
+          <AsTable label="看全部類型的數字表"><div className="scroll-x"><table className="trend genre-table">{head}
             <tbody>
               {rows.map(r => <tr key={r.g}><td className="name"><a href={find(r.g)}>{r.g}</a></td>
                 {r.byYear.map((l, i) => { const s = share(l, i); return (
@@ -77,8 +77,8 @@ export function Genres({ box, part, sw }: { box: BoxOffice; part: 'share' | 'com
                     <span className="bar-label">{l.length && s != null ? <a href={find(r.g, years[i])}>{(s * 100).toFixed(1)}%</a> : '—'}</span></td>) })}</tr>)}
               <tr><td className="name">合計票房</td>{yearAll.map((l, i) => <td key={i}>{l.length ? money(sum(l)) : '—'}</td>)}</tr>
               <tr className="muted"><td>片數</td>{yearAll.map((l, i) => <td key={i}>{l.length}</td>)}</tr>
-            </tbody></table></div>
-          <p className="muted small table-note">占比＝該類型的累計票房 ÷ 同年上映、破千萬的片合計。圖只畫總票房最高的 {lines.length} 類。{all && '一部片有幾個類型就算幾次，直欄加總會超過 100%。'}點數字看是哪些片。</p>
+            </tbody></table></div></AsTable>
+          <p className="muted small table-note">占比＝該類型的累計票房 ÷ 同年上映、破千萬的片合計。圖只畫總票房最高的 {Math.min(MINIS, rows.length)} 類，每張同一把尺。{all && '一部片有幾個類型就算幾次，直欄加總會超過 100%。'}點類型名稱或表裡的數字看是哪些片。</p>
       </>}
       {pool.length > 0 && part === 'hits' && <>
           <div className="chart-head">
@@ -98,8 +98,9 @@ export function Genres({ box, part, sw }: { box: BoxOffice; part: 'share' | 'com
           <p className="muted small table-note">{all ? '一部片有幾個類型就算幾次，所以「全部」會比各類型相加少。' : '一部片只算在主類型。'}點數字看是哪些片。</p>
       </>}
       {pool.length > 0 && part === 'compare' && <>
-          <div className="chart-head"><h2>{where}各類型的一般成績（2018 年起上映）</h2></div>
-          <div className="scroll-x"><table className="box genre-table">
+          <div className="chart-head"><h2>{where}各類型的片通常賣多少（2018 年起上映）</h2></div>
+          <GenreDots rows={rows.filter(r => r.done >= MIN_N).map(r => ({ g: r.g, href: find(r.g), median: r.median, films: r.films.filter(f => f.release <= cutoff) }))} />
+          <AsTable label="看數字表（破億比例、長尾倍數、最賣的 3 部）"><div className="scroll-x"><table className="box genre-table">
             <thead><tr><th>類型</th><th className="num">片數</th><th className="num">累計中位數</th><th className="num">破億比例</th><th className="num">長尾倍數中位數</th><th>最賣的 3 部</th></tr></thead>
             <tbody>{rows.map(r => <tr key={r.g}>
               <td className="name"><a href={find(r.g)}>{r.g}</a></td><td className="num">{r.done}</td>
@@ -107,12 +108,30 @@ export function Genres({ box, part, sw }: { box: BoxOffice; part: 'share' | 'com
               <td className="num">{r.done >= MIN_N ? pctFmt(r.hits / r.done) : '—'}</td>
               <td className="num">{r.mult == null ? '—' : `${r.mult.toFixed(1)} 倍`}</td>
               <td className="name small">{[...r.films].sort((a, b) => total(b) - total(a)).slice(0, 3).map(f => `${f.name}（${money(total(f))}）`).join('、')}</td></tr>)}</tbody>
-          </table></div>
+          </table></div></AsTable>
           <p className="muted small table-note">片數、中位數、比例不含上映不到 10 週的片；不到 {MIN_N} 部不算。長尾倍數＝累計 ÷ 最高週，越高代表賣得越久。
             只收破千萬的片，所以這是「已經賣到千萬的片」之間的比較，不能當成某類型的成功率。想看單片撐多久：<a href={href('/boxoffice/legs')}>長尾與跌幅</a>。</p>
       </>}
       <p className="muted small">只算累計破 {money(box.film_min)} 的片，共 {pool.length} 部，依上映年。{!all && '主類型把多數科幻片算進「動作冒險」，看科幻請改選「所有類型」。'}* {last} 年還沒過完，片子也還在上映。2020–2022 疫情年。類型來自 TMDB：有動畫、紀錄就歸那一類，其餘主要看 TMDB 列的順序；演唱會電影多半歸在紀錄或音樂。
         同一部片重複登記只算一次；隔很久的重映另算一部。</p>
+    </>
+  )
+}
+
+/** 每個類型一張小圖、同一把尺：4 條以上的線會糾在一起，分開看才讀得出哪類在長大 */
+function GenreMinis({ rows, years, find }: { rows: { g: string; href: string; values: (number | null)[] }[]; years: string[]; find: (g: string, y?: string) => string }) {
+  const last = years[years.length - 1]
+  const pick = usePick(last)
+  const i = Math.max(0, years.indexOf(pick.cur))
+  const max = Math.max(0.05, ...rows.flatMap(r => r.values.map(v => v ?? 0)))
+  const best = [...rows].sort((a, b) => (b.values[i] ?? 0) - (a.values[i] ?? 0)).slice(0, 4)
+  return (
+    <>
+      <Readout><b>{years[i]} 年{years[i] === last && '（到目前）'}</b>{best.map(r => <span key={r.g}><a href={find(r.g, years[i])}>{r.g}</a> {pctFmt(r.values[i] ?? 0)}</span>)}</Readout>
+      <div className="minis">{rows.map(r => (
+        <div key={r.g}><div className="mini-title"><a href={r.href}>{r.g}</a><span>{r.values[i] == null ? '—' : pctFmt(r.values[i]!)}</span></div>
+          <Columns label={`${r.g}每年票房占比`} pick={pick} height={62} max={max} sparse={years.length - 1} cols={years.map((y, k) => ({ key: y, label: y, v: r.values[k] ?? 0, aria: `${y} 年 ${pctFmt(r.values[k] ?? 0)}` }))} /></div>
+      ))}</div>
     </>
   )
 }

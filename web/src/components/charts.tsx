@@ -101,10 +101,12 @@ function clip(label: string, max = 80): string {
 /** 線尾標名稱：只標畫到最後一期的線（中途斷掉的線標在圖中會壓到別條，留給圖例）；太近的往上下推開，至少隔 13px */
 function endLabels(lines: Line[], sx: (i: number) => number, sy: (v: number) => number, top: number, bottom: number) {
   const out = lines.flatMap((ln, li) => {
-    const i = ln.values.length - 1
+    const end = ln.values.length - 1
+    let i = end
+    while (end > 20 && i > end - 2 && ln.values[i] == null) i--   // 點很多的圖（一年 52 週）最後一兩期還沒到，照樣標，不然今年那條沒有名字
     const v = ln.values[i]
     if (v == null) return []
-    return [{ key: ln.key, x: sx(i), y: sy(v), text: clip(ln.label), color: ln.color ?? `var(--s${li % 8})` }]
+    return [{ key: ln.key, x: sx(end), y: sy(v), text: clip(ln.label), color: ln.color ?? `var(--s${li % 8})` }]
   }).sort((a, b) => a.y - b.y)
   const gap = 13
   out.forEach((e, k) => { e.y = Math.max(e.y, k ? out[k - 1].y + gap : top) })   // 由上往下推開

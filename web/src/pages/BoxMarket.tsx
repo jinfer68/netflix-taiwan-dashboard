@@ -6,6 +6,8 @@ import { useData } from '../data/load'
 import type { BoxPeriods } from '../data/types'
 import { PageHead, Status, Tabs } from '../components/ui'
 import { DownloadCsv } from '../components/charts'
+import { AsTable, Columns, HBars, Readout, usePick, type Col } from '../components/viz'
+import { href } from '../router'
 import { useSeason } from './BoxSeason'
 import { LowNote, lowCount } from '../components/LowWeeks'
 import { fmtMoney as money } from '../data/select'
@@ -16,6 +18,60 @@ const PANDEMIC = new Set(['2020', '2021', '2022'])   // 疫情期間（停映、
 
 function sumMonths(m: BoxPeriods, year: string, upTo: number, f: 'total' | 'tickets' | 'ticketed') {
   return m.keys.reduce((a, k, i) => (k.slice(0, 4) === year && Number(k.slice(5)) <= upTo ? a + m[f][i] : a), 0)
+}
+
+interface Year { k: string; total: number; tickets: number; price: number | null; tw: number | null; complete: boolean; missing: number; low: number; yoy: number | null; tyoy: number | null }
+type Ytd = Record<'upTo' | 'now' | 'before' | 'pre' | 'tNow' | 'tBefore' | 'tPre' | 'pNow' | 'pBefore' | 'pPre', number>
+
+/** 今年到上個月底，跟去年、2019 同期並排：票房＝人次 × 票價，三組一起看才知道是人回來了還是票變貴 */
+function Ytd({ y, year, star }: { y: Ytd; year: string; star: { now: boolean; before: boolean; pre: boolean } }) {
+  const prev = String(Number(year) - 1)
+  const set = (now: number, before: number, pre: number, fmt: (v: number) => string) => [
+    { key: '2019', name: '2019', v: pre, text: `${fmt(pre)}${star.pre ? '＊' : ''}` },
+    { key: prev, name: prev, v: before, text: `${fmt(before)}${star.before ? '＊' : ''}` },
+    { key: year, name: year, v: now, text: `${fmt(now)}${star.now ? '＊' : ''}`, color: 'var(--accent)' },
+  ]
+  const price = { now: y.pNow / y.tNow, before: y.pBefore / y.tBefore, pre: y.pPre / y.tPre }
+  const r = { total: y.now / y.pre, tickets: y.tNow / y.tPre, price: price.now / price.pre }
+  const star2 = star.now || star.pre ? '＊' : ''
+  return (
+    <section className="ytd" aria-label={`${year} 年 1 到 ${y.upTo} 月`}>
+      <p className="lead">{year} 年前 {y.upTo} 個月賣了 {money(y.now)}，是疫情前（2019 同期）的 {Math.round(r.total * 100)}%{star2}；
+        進場人次{r.tickets < r.total ? '只有' : '是'} {Math.round(r.tickets * 100)}%{star2}，平均票價{r.price >= 1 ? '貴了' : '便宜'} {Math.round(Math.abs(r.price - 1) * 100)}%。</p>
+      <div className="ytd-grid">
+        <div><h3>票房　<span className="muted">比去年同期 {pctText(y.now / y.before - 1)}</span></h3><HBars label="票房" rows={set(y.now, y.before, y.pre, money)} /></div>
+        <div><h3>進場人次　<span className="muted">比去年同期 {pctText(y.tNow / y.tBefore - 1)}</span></h3><HBars label="人次" rows={set(y.tNow, y.tBefore, y.tPre, money)} /></div>
+        <div><h3>平均票價　<span className="muted">比去年同期 {pctText(price.now / price.before - 1)}</span></h3><HBars label="平均票價" rows={set(price.now, price.before, price.pre, v => `${Math.round(v)} 元`).map(b => ({ ...b, text: b.text.replace('＊', '') }))} /></div>
+      </div>
+    </section>
+  )
+}
+
+/** 三張圖共用年份：點一年，三個數字一起讀 */
+function YearPanels({ rows, last }: { rows: Year[]; last: string }) {
+  const pick = usePick(last)
+  const r = rows.find(x => x.k === pick.cur) ?? rows[rows.length - 1]
+  const cols = (f: (x: Year) => number | null, text: (v: number) => string): Col[] => rows.map((x, i) => {
+    const v = f(x)
+    return { key: x.k, label: `${x.k}${i === 0 || i === rows.length - 1 ? '*' : ''}`, v, text: v == null ? undefined : text(v), faint: PANDEMIC.has(x.k) || i === 0 || i === rows.length - 1 }
+  })
+  const yi = (v: number) => (v / 1e8).toFixed(1)
+  const wan = (v: number) => Math.round(v / 1e4).toLocaleString('zh-TW')
+  return (
+    <>
+      <Readout><b>{r.k}{r.k === last ? '（到目前）' : r.k === rows[0].k ? '（10 月起）' : ''}</b>
+        <span>票房 {money(r.total)}{r.low > 0 && '＊'}{r.yoy != null && `（比前一年 ${pctText(r.yoy)}）`}</span>
+        <span>人次 {money(r.tickets)}{r.tyoy != null && `（${pctText(r.tyoy)}）`}</span>
+        {r.price != null && <span>平均票價 {Math.round(r.price)} 元</span>}
+        {PANDEMIC.has(r.k) && <span className="muted">疫情年{r.missing > 0 && `，缺 ${r.missing} 週`}</span>}
+        {r.k >= '2018' && <a href={href('/boxoffice/market', { tab: 'weeks', years: r.k })}>看 {r.k} 每週走勢</a>}</Readout>
+      <div className="panels">
+        <div className="panel"><h3>票房（億）</h3><Columns label="每年票房" pick={pick} height={110} cols={cols(x => x.total, yi)} /></div>
+        <div className="panel"><h3>人次（萬）</h3><Columns label="每年人次" pick={pick} height={76} cols={cols(x => x.tickets, wan)} /></div>
+        <div className="panel"><h3>平均票價（元）</h3><Columns label="每年平均票價" pick={pick} height={60} cols={cols(x => x.price, v => String(Math.round(v))).map(c => ({ ...c, faint: false }))} /></div>
+      </div>
+    </>
+  )
 }
 
 export default function BoxMarket() {
@@ -41,7 +97,7 @@ export default function BoxMarket() {
       now: sumMonths(box.month, lastKey, thruMonth, 'total'), before: sumMonths(box.month, prevYear, thruMonth, 'total'),
       tNow: sumMonths(box.month, lastKey, thruMonth, 'tickets'), tBefore: sumMonths(box.month, prevYear, thruMonth, 'tickets'),
       pNow: sumMonths(box.month, lastKey, thruMonth, 'ticketed'), pBefore: sumMonths(box.month, prevYear, thruMonth, 'ticketed'),
-      pre: sumMonths(box.month, '2019', thruMonth, 'total'),
+      pre: sumMonths(box.month, '2019', thruMonth, 'total'), tPre: sumMonths(box.month, '2019', thruMonth, 'tickets'), pPre: sumMonths(box.month, '2019', thruMonth, 'ticketed'),
     } : null
     return { box, rows, ytd, lastKey }
   }, [data])
@@ -52,17 +108,7 @@ export default function BoxMarket() {
     <>
       <PageHead title="市場大盤" note={<>全國電影院票房。{box.first_week.slice(0, 4)} 年 10 月起，資料到 {box.through.week_end}。人次＝售出票數。</>} />
 
-      {ytd && (
-        <div className="kpis">
-          <div><span>{lastKey} 年 1–{ytd.upTo} 月票房</span><b>NT$ {money(ytd.now)}{lowCount(box, lastKey, ytd.upTo) > 0 && '＊'}</b>
-            <small><span className={ytd.now >= ytd.before ? 'up' : 'down'}>比去年同期 {pctText(ytd.now / ytd.before - 1)}</span></small></div>
-          <div><span>觀影人次</span><b>{money(ytd.tNow)}{lowCount(box, lastKey, ytd.upTo) > 0 && '＊'}</b>
-            <small><span className={ytd.tNow >= ytd.tBefore ? 'up' : 'down'}>比去年同期 {pctText(ytd.tNow / ytd.tBefore - 1)}</span></small></div>
-          <div><span>平均票價</span><b>{Math.round(ytd.pNow / ytd.tNow)} 元</b>
-            <small className="muted">去年同期 {Math.round(ytd.pBefore / ytd.tBefore)} 元</small></div>
-          {ytd.pre > 0 && <div><span>跟疫情前比</span><b>{Math.round(ytd.now / ytd.pre * 100)}%{lowCount(box, '2019', ytd.upTo) + lowCount(box, lastKey, ytd.upTo) > 0 && '＊'}</b><small className="muted">2019 年 1–{ytd.upTo} 月＝100%</small></div>}
-        </div>
-      )}
+      {ytd && <Ytd y={ytd} year={lastKey} star={{ now: lowCount(box, lastKey, ytd.upTo) > 0, before: lowCount(box, String(Number(lastKey) - 1), ytd.upTo) > 0, pre: lowCount(box, '2019', ytd.upTo) > 0 }} />}
 
       <Tabs tabs={[
         { key: 'year', label: '逐年', content: <>
@@ -71,7 +117,8 @@ export default function BoxMarket() {
             <DownloadCsv name="院線市場大盤-逐年" header={['年份', '票房', '人次', '平均票價', '國片占比', '缺週', '不完整（偏低）的週數']}
               rows={rows.map(r => [r.k, r.total, r.tickets, r.price && Math.round(r.price), r.tw && Number((r.tw * 100).toFixed(1)), r.missing, r.low])} />
           </div>
-          <div className="scroll-x">
+          <YearPanels rows={rows} last={lastKey} />
+          <AsTable label="看逐年數字表"><div className="scroll-x">
             <table className="box market-table">
               <thead><tr><th>年份</th><th>票房</th><th className="num">比前一年</th><th className="num">人次</th><th className="num">比前一年</th>
                 <th className="num">平均票價</th><th className="num">國片占比</th><th>備註</th></tr></thead>
@@ -92,8 +139,8 @@ export default function BoxMarket() {
                 ))}
               </tbody>
             </table>
-          </div>
-          <p className="muted small table-note">「比前一年」只在兩年都完整時才算（頭尾兩年、缺週的年留「—」）。底色是疫情年（2020–2022，停映與座位限制）。
+          </div></AsTable>
+          <p className="muted small table-note">「比前一年」只在兩年都完整時才算（頭尾兩年、缺週的年留「—」）。淺色柱＝不能直接比的年：疫情（2020–2022，停映與座位限制）、頭尾不滿一年。
             年票房＝各週週票房加總，略低於官方年度公告（累計含事後補報）。最近幾週的新片可能還沒有票數，人次會略低；票價只用有票數的片算。</p>
         </> },
         ...season,

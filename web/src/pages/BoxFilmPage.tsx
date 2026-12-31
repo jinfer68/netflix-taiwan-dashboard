@@ -7,6 +7,7 @@ import type { BoxFilmDetail, BoxOffice } from '../data/types'
 import { groupColor, groupLabel } from '../data/design'
 import { Limit, PageHead, Select, Status, Tabs } from '../components/ui'
 import { DownloadCsv, LineChart } from '../components/charts'
+import { FollowButton } from '../components/FollowButton'
 import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
 import { BoxFilter, CondNote, useCond } from '../components/BoxFilter'
@@ -156,7 +157,7 @@ function Film({ id, f, bench, missing, through, source }: { id: string; f: BoxFi
     <>
       <PageHead title={f.name} note={<>
         <span className="group-tag" style={{ background: color }}>{label(f.group)}</span> {f.country}・{f.release} 起有票房{f.genres.length > 0 && `・${f.genres.join('、')}`}
-        {f.aliases.filter(a => a !== f.name).length > 0 && `・也登記為 ${f.aliases.filter(a => a !== f.name).join('、')}`}　<a href={href('/boxoffice/film')}>找別部片</a></>} />
+        {f.aliases.filter(a => a !== f.name).length > 0 && `・也登記為 ${f.aliases.filter(a => a !== f.name).join('、')}`}　<a href={href('/boxoffice/film')}>找別部片</a></>}><FollowButton id={id} name={f.name} /></PageHead>
       <div className="kpis">
         <div><span>累計票房</span><b>NT$ {money(f.total)}</b><small className="muted">{running ? '還在上映，數字會再長' : `上映 ${f.weeks.length} 週`}</small></div>
         <div><span>最高週</span><b>{f.peak ? `NT$ ${money(f.peak)}` : '—'}</b>

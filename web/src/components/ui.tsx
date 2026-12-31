@@ -127,7 +127,8 @@ export function CatToggle() {
 }
 
 export function Status({ error }: { error: string | null }) {
-  return <p className="status">{error ? `資料載入失敗：${error}` : '載入中…'}</p>
+  if (!error) return <p className="status" role="status">載入中…</p>
+  return <p className="status" role="alert">資料沒有載入成功，可能是網路斷了。<button onClick={() => window.location.reload()}>再試一次</button>　<span className="small">{error}</span></p>
 }
 
 export function TitleLink({ id, name, cat }: { id: string | null; name: string; cat?: Cat }) {

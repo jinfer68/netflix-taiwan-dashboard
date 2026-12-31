@@ -5,7 +5,9 @@ import { useData } from '../data/load'
 import type { BoxFilm, BoxPeriods } from '../data/types'
 import { groupColor, groupLabel } from '../data/design'
 import { Limit, PageHead, Select, Status, Tabs } from '../components/ui'
-import { DownloadCsv, LineChart, linesToRows, pctFmt } from '../components/charts'
+import { DownloadCsv, linesToRows } from '../components/charts'
+import { AsTable, Columns, HBars, KeyChips, Readout, Seg, StackCols, usePick } from '../components/viz'
+import { HitUnits } from './BoxHits'
 import { href, useQueryParam } from '../router'
 import { fmtMoney as money } from '../data/select'
 import { Genres } from './BoxGenres'
@@ -34,8 +36,6 @@ export default function BoxOfficeWeekly() {
   const incomplete = lv.keys.map((k, i) => ({ k, n: lv.missing[i], ok: lv.weeks[i] > 0 })).filter(p => p.n && p.ok)
   const xKeys = lv.keys.map((k, i) => (lv.missing[i] && lv.weeks[i] ? `${k}*` : k))
   const lines = box.groups.map(g => ({ key: g, label: label(g), color: groupColor(g), values: shares(lv, g) }))
-  const top = Math.max(0.1, ...lines.flatMap(l => l.values.filter((x): x is number => x != null)))
-  const yMax = Math.min(1, Math.ceil(top * 10) / 10)
   const partial = (i: number) => box.year.missing[i] > 0 || lowCount(box, box.year.keys[i]) > 0 || i === 0 || i === box.year.keys.length - 1
   const yearNote = (i: number) => {
     const n = lowCount(box, box.year.keys[i])
@@ -51,20 +51,19 @@ export default function BoxOfficeWeekly() {
       <div className="chart-head">
         <h2>各國電影票房占比（{level === 'month' ? '每月' : '每年'}）</h2>
         <div className="controls">
-          <Select label="單位" value={level} onChange={setLevel} options={[{ value: 'year', label: '年' }, { value: 'month', label: '月' }]} />
+          <Seg label="單位" value={level === 'month' ? 'month' : 'year'} onChange={setLevel} options={[{ value: 'year', label: '每年' }, { value: 'month', label: '每月' }]} />
           <DownloadCsv name={`院線票房占比-${level === 'month' ? '每月' : '每年'}`} header={[level === 'month' ? '月份' : '年份', ...lines.map(l => l.label)]}
             rows={linesToRows(xKeys, lines)} />
         </div>
       </div>
-      <LineChart label="各國電影票房占比" x={xKeys} min={0} max={yMax} ticks={[0, yMax / 2, yMax]} fmt={pctFmt} lines={lines}
-        shade={lv.keys.map((_, i) => lv.missing[i] > 0 && lv.weeks[i] > 0)} shadeLabel="有缺週（占比只用有資料的週算）" height={220} />
+      <OriginShare key={level} p={lv} lines={lines} month={level === 'month'} />
       <p className="muted small">
         國別照全國票房網登記，國片＝中華民國；香港、澳門、中國大陸併為「華語」。整個{level === 'month' ? '月' : '年'}都沒有資料（疫情停映、公告缺檔）的地方留白，不補值。
-        {incomplete.length > 0 && <>灰底、標 * 的{level === 'month' ? '月' : '年'}有缺週，占比只用有資料的週算：{incomplete.map(p => `${p.k}（缺 ${p.n} 週）`).join('、')}。</>}
-        缺的週（週一日期）：{box.missing_weeks.join('、')}。
+        {incomplete.length > 0 && <>有缺週的{level === 'month' ? '月' : '年'}，占比只用有資料的週算：{incomplete.map(p => `${p.k}（缺 ${p.n} 週）`).join('、')}。</>}
       </p>
+      <details className="small muted low-note"><summary>缺的是哪幾週</summary><p>週一日期：{box.missing_weeks.join('、')}。</p></details>
       {level !== 'month' && <>
-      <div className="scroll-x">
+      <AsTable label="看逐年數字表"><div className="scroll-x">
         <table className="trend">
           <thead>
             <tr><th>國別</th>{box.year.keys.map((k, i) => <th key={k}>{k}{partial(i) ? '*' : ''}</th>)}</tr>
@@ -85,7 +84,7 @@ export default function BoxOfficeWeekly() {
             <tr className="muted"><td>* 不完整</td>{box.year.keys.map((_, i) => <td key={i}>{yearNote(i)}</td>)}</tr>
           </tbody>
         </table>
-      </div>
+      </div></AsTable>
       <p className="muted small">
         「某年票房」＝那年各週的週票房加總（週依週一的日期歸年、歸月），會略低於官方年度公告：累計含事後補報，週表不回補。
       </p>
@@ -95,12 +94,33 @@ export default function BoxOfficeWeekly() {
         { key: 'tw', label: '國片', content: <><TwFilms films={box.films} year={box.year} min={box.film_min} low={y => lowCount(box, y) > 0} /><LowNote box={box} /></> },
         { key: 'genre', label: '類型占比', content: <Genres box={box} part="share" /> },
         { key: 'compare', label: '類型比較', content: <Genres box={box} part="compare" /> },
-        { key: 'hits', label: '破億片數', content: by === 'origin'
-          ? <Bars films={box.films} groups={box.groups} metric={bar} setMetric={setBar} sw={sw} /> : <Genres box={box} part="hits" sw={sw} /> },
+        { key: 'hits', label: '破億片數', content: <>
+          <HitUnits box={box} />
+          <AsTable label="看數字表（依類型、依產地，含第 1、第 10 名票房）">{by === 'origin'
+            ? <Bars films={box.films} groups={box.groups} metric={bar} setMetric={setBar} sw={sw} /> : <Genres box={box} part="hits" sw={sw} />}</AsTable></> },
       ]} />
       <p className="source small">
         資料來源：{box.source}（{box.first_week} 起，資料到 {box.through.week_end}）。每週一補一週。類型來自 TMDB。
       </p>
+    </>
+  )
+}
+
+/** 100% 堆疊：一欄一年（月）；點圖例只看一個產地，從 0 起算才比得出高低。顏色照產地固定，堆疊順序讓相鄰兩色分得開 */
+const STACK = ['US', 'JP', 'TW', 'CN', 'KR', 'other']
+function OriginShare({ p, lines, month }: { p: BoxPeriods; lines: { key: string; label: string; color: string; values: (number | null)[] }[]; month: boolean }) {
+  const [only, setOnly] = useQueryParam('only', '')
+  const pick = usePick(p.keys[p.keys.length - 1])
+  const series = STACK.flatMap(k => lines.filter(l => l.key === k))
+  const i = Math.max(0, p.keys.indexOf(pick.cur))
+  const rank = [...series].filter(s => s.values[i] != null).sort((a, b) => b.values[i]! - a.values[i]!)
+  const valid = series.some(s => s.key === only) ? only : ''
+  return (
+    <>
+      <KeyChips label="只看一個產地" items={series} value={valid} onChange={setOnly} />
+      <Readout><b>{p.keys[i]}{p.missing[i] > 0 && p.weeks[i] > 0 && '（有缺週）'}</b>{rank.length ? (valid ? rank.filter(s => s.key === valid) : rank).map(s => <span key={s.key}>{s.label} {(s.values[i]! * 100).toFixed(1)}%{valid && `・${money(p.by_group[s.key][i])}`}</span>) : <span>缺資料</span>}</Readout>
+      <StackCols label="各產地票房占比" pick={pick} only={valid} series={series} height={270} sparse={month ? 12 : 1}
+        xs={p.keys.map((k, j) => ({ key: k, label: month ? (j % 12 === 0 ? k : '') : `${k}${j === 0 || j === p.keys.length - 1 || p.missing[j] ? '*' : ''}` }))} />
     </>
   )
 }
@@ -111,9 +131,26 @@ const relYears = (films: BoxFilm[]) => [...new Set(films.map(f => f.release.slic
 function TwFilms({ films, year, min, low }: { films: BoxFilm[]; year: BoxPeriods; min: number; low: (y: string) => boolean }) {
   const tw = films.filter(f => f.group === 'TW')
   const years = relYears(films).reverse()
+  const pick = usePick(years[0])
+  const y0 = years.includes(pick.cur) ? pick.cur : years[0]
+  const yi = year.keys.indexOf(y0)
+  const best = tw.filter(f => f.release.startsWith(y0)).slice(0, 8)
+  const share = (y: string) => { const i = year.keys.indexOf(y); return i >= 0 && year.total[i] ? year.by_group.TW[i] / year.total[i] : null }
+  const asc = [...years].reverse()
   return (
     <>
-      <div className="scroll-x">
+      <Readout><b>{y0} 年國片</b><span>賣了 {yi >= 0 ? money(year.by_group.TW[yi]) : '—'}{low(y0) && '＊'}</span>{share(y0) != null && <span>占全年 {(share(y0)! * 100).toFixed(1)}%</span>}
+        <span>破億 {tw.filter(f => f.release.startsWith(y0) && f.total >= 1e8).length} 部、破千萬 {tw.filter(f => f.release.startsWith(y0)).length} 部</span></Readout>
+      <div className="tw-grid">
+        <div className="panels">
+          <div className="panel"><h3>國片票房（億）</h3><Columns label="每年國片票房" pick={pick} height={130} cols={asc.map(y => { const i = year.keys.indexOf(y), v = i < 0 ? null : year.by_group.TW[i]; return { key: y, label: y === years[0] ? `${y}*` : y, v, text: v == null ? undefined : (v / 1e8).toFixed(1) } })} /></div>
+          <div className="panel"><h3>占全年票房（%）</h3><Columns label="每年國片占比" pick={pick} height={90} cols={asc.map(y => { const v = share(y); return { key: y, label: y === years[0] ? `${y}*` : y, v, text: v == null ? undefined : (v * 100).toFixed(1) } })} /></div>
+        </div>
+        <div className="panel"><h3>{y0} 年上映、最賣的國片（累計）</h3>
+          {best.length ? <HBars label={`${y0} 年國片累計票房`} rows={best.map(f => ({ key: f.id, name: <a href={href('/boxoffice/film', { id: f.id })}>{f.name}</a>, v: f.total, text: money(f.total), color: groupColor('TW') }))} />
+            : <p className="muted">沒有破千萬的國片。</p>}</div>
+      </div>
+      <AsTable label="看逐年數字表"><div className="scroll-x">
         <table className="box">
           <thead><tr><th>年份</th><th className="num">國片票房</th><th className="num">占全年</th><th className="num">破億</th><th className="num">破千萬</th><th>那年上映的國片前 5 名</th></tr></thead>
           <tbody>
@@ -133,9 +170,9 @@ function TwFilms({ films, year, min, low }: { films: BoxFilm[]; year: BoxPeriods
             })}
           </tbody>
         </table>
-      </div>
+      </div></AsTable>
       <p className="muted small table-note">國片票房、占全年依「週」歸年（那年各週國片的週票房加總）；破億、破千萬與前 5 名依「上映年」算單片累計（含跨年的票房），兩種口徑不同。
-        只列累計破 {money(min)} 的片；國片＝全國票房網登記國別為中華民國。最新一年還沒過完，片子也還在上映。</p>
+        只列累計破 {money(min)} 的片；國片＝全國票房網登記國別為中華民國。* 最新一年還沒過完，片子也還在上映。</p>
     </>
   )
 }
