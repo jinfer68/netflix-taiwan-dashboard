@@ -112,8 +112,8 @@ function Heat({ box, years, chosen, toggle }: { box: BoxOffice; years: string[];
   const [cy, cs] = pick.cur.split('-')
   return (
     <>
-      <Readout>{ws && i != null ? <><b>{ws.slice(0, 4)}/{ws.slice(5).replace('-', '/')}–{end(ws)}　{money(s.total[i])}{ws in box.low_weeks && '＊'}</b>
-        <span>冠軍 {s.top1[i]}</span><span>上映 {s.films[i]} 部</span><a href={href('/boxoffice', { week: ws })}>看那週排行</a></>
+      <Readout>{ws && i != null ? <><b>{ws.slice(0, 4)}/{ws.slice(5).replace('-', '/')}–{end(ws)}　全部電影合計 {money(s.total[i])}{ws in box.low_weeks && '＊'}</b>
+        <span>冠軍 {s.top1[i]}（{money(s.top1_amount[i])}）</span><span>上映 {s.films[i]} 部</span><a href={href('/boxoffice', { week: ws })}>看那週排行</a></>
         : <><b>{cy} 年 {slotLabel(Number(cs))} 那週</b><span>缺資料</span></>}</Readout>
       <div className="heat-scroll"><div className="heat" onKeyDown={e => arrowNav(e, 52)} onMouseLeave={() => pick.onHover(null)} onBlur={() => pick.onHover(null)}>
         {[...years].reverse().map(y => (

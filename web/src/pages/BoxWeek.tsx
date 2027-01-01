@@ -67,6 +67,7 @@ function WeekRail({ box, ws, onPick }: { box: BoxOffice; ws: string; onPick: (w:
   const [range, setRange] = useState(home)
   useEffect(() => { if (range ? !ws.startsWith(range) : ws < from) setRange(home) }, [ws])
   const [hov, onHover] = useState<string | null>(null)
+  useEffect(() => onHover(null), [ws])   // 換週後讀數一定回到現在這週
   const years = [...new Set(s.week.map(w => w.slice(0, 4)))].reverse()
   const cols = useMemo<Col[]>(() => {
     const at = new Map(s.week.map((w, i) => [w, i]))
@@ -76,7 +77,7 @@ function WeekRail({ box, ws, onPick }: { box: BoxOffice; ws: string; onPick: (w:
     for (let d = first; d <= last; d = addWeeks(d, 1)) {
       const i = at.get(d)
       out.push({ key: d, v: i == null ? null : s.total[i], faint: d in box.low_weeks, label: !out.length || d.slice(5, 7) !== addWeeks(d, -1).slice(5, 7) ? `${Number(d.slice(5, 7))}月` : '',
-        aria: `${d} 那週，${i == null ? '缺資料' : `大盤 ${money(s.total[i])}，冠軍 ${s.top1[i]}`}` })
+        aria: `${d} 那週，${i == null ? '缺資料' : `全部電影合計 ${money(s.total[i])}，冠軍 ${s.top1[i]} ${money(s.top1_amount[i])}`}` })
     }
     out.forEach((c, i) => { if (c.label && out.slice(i + 1, i + 3).some(n => n.label)) c.label = '' })   // 開頭那個月只剩一兩週時不標，免得兩個月份疊在一起
     return out
@@ -85,7 +86,7 @@ function WeekRail({ box, ws, onPick }: { box: BoxOffice; ws: string; onPick: (w:
   return (
     <section className="rail" aria-label="選一週">
       <div className="rail-head">
-        <Readout><b>{cur.slice(0, 4)}/{span(cur)}</b><b>{i < 0 ? '缺資料' : money(s.total[i])}{cur in box.low_weeks && '＊'}</b>{i >= 0 && <span>冠軍 {s.top1[i]}</span>}</Readout>
+        <Readout><b>{cur.slice(0, 4)}/{span(cur)}</b><b>{i < 0 ? '缺資料' : `全部電影合計 ${money(s.total[i])}`}{cur in box.low_weeks && '＊'}</b>{i >= 0 && <span>冠軍 {s.top1[i]}（{money(s.top1_amount[i])}）</span>}</Readout>
         <Select label="柱子範圍" value={range} onChange={v => { setRange(v); if (v ? !ws.startsWith(v) : ws < from) onPick(v ? [...s.week].reverse().find(w => w.startsWith(v))! : newest) }}
           options={[{ value: '', label: '近一年' }, ...years.map(y => ({ value: y, label: `${y} 年` }))]} />
       </div>
@@ -121,7 +122,7 @@ function Body({ box, week, get, detail, follow }: { box: BoxOffice; week: Week; 
   return (
     <>
       <div className="week-sum">
-        <div className="week-total"><span>大盤</span><b>NT$ {money(week.total)}{lowNow && '＊'}</b>
+        <div className="week-total"><span>大盤（全部電影合計）</span><b>NT$ {money(week.total)}{lowNow && '＊'}</b>
           <small>{week.complete ? <>{change(week.total, week.prev_total, '比上週')}　{change(week.total, week.ly_total, '比去年同週')}</> : <span className="muted">當週新片還沒補齊，先不比漲跌</span>}</small>
           <small className="muted">上映 {week.films} 部{week.tickets > 0 && (week.ticketed < week.total * 0.95 ? '・部分新片還沒有票數' : `・${money(week.tickets)}人次・平均 ${Math.round(week.ticketed / week.tickets)} 元`)}</small></div>
         {split}

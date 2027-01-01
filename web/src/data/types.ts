@@ -258,7 +258,7 @@ export interface BoxOffice {
   low_weeks: Record<string, number>   // 不完整的週（官方週表少列一成以上）→ 至少少列的金額；大盤仍是官方數字
   groups: string[]
   bench: { from: string; min_prev: number; max_week: number; median: Record<string, number>; n: Record<string, number> }   // 跌幅比一般基準：上映第 k 週比上週的金額變化中位數
-  series: { week: string[]; total: number[]; films: number[]; new: number[]; top1: string[] }   // 每個有資料的週（舊到新）：大盤、上映片數、新片數、冠軍
+  series: { week: string[]; total: number[]; films: number[]; new: number[]; top1: string[]; top1_amount: number[] }   // 每個有資料的週（舊到新）：大盤、上映片數、新片數、冠軍與它那週的票房
   films: BoxFilm[]          // 2017-10-02 以後上映、累計 ≥ film_min 的片，依總票房排序
   film_min: number
   genre_vocab: string[]     // 票房片出現過的細類型

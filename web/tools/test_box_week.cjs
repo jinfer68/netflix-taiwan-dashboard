@@ -13,5 +13,7 @@ for(const w of weeks){const b=buildWeek(w.week_start,box,films);assert(b,w.week_
  for(const e of w.top){const g=b.top.find(t=>t.rank===e.rank);rows++;if(!g){diff.push([w.week_start,e.rank,'缺']);continue}
   for(const k of F)if((g[k]??null)!==(e[k]??null))diff.push([w.week_start,e.rank,e.name,k,g[k],e[k]])}}
 if(diff.length){console.error(diff.slice(0,20));console.error('共 '+diff.length+' 處不同');process.exit(1)}
+const S=box.series;for(const w of weeks){const i=S.week.indexOf(w.week_start);assert.equal(S.top1[i],w.top[0].name);assert.equal(S.top1_amount[i],w.top[0].amount)}
+assert(S.total.every((t,i)=>t>=S.top1_amount[i]));   // 合計不會小於冠軍片
 assert.equal(buildWeek('2030-01-07',box,films),null);
 console.log(`PASS ${weeks.length} 週、${rows} 列：拼回的排行與現成資料一致；沒有的週回傳空值`);
