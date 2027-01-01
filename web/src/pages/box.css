@@ -130,7 +130,13 @@ tr.hero-row td { background: var(--accent-tint); }
 .week-share { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 10px; font-size: 13px; }
 .week-share summary { cursor: pointer; padding: 4px 0; }
 .week-share pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper-raised); padding: 10px 14px; border-radius: 6px; margin: 4px 0 8px; user-select: all; }
-@media (max-width: 860px) {
+/* 單片卡片在旁邊時，排行至少要留 375px；再窄（1000px 以下，同 BoxWeek 的 WIDE）就改成手機的展開式 */
+@media (max-width: 1180px) {
+  .week-main.with-panel { grid-template-columns: minmax(0, 1fr) 270px; gap: 20px; }
+  .rank-row { grid-template-columns: 36px minmax(0, 190px) minmax(40px, 1fr) 108px; gap: 0 8px; }
+  .new-list .rank-row { grid-template-columns: minmax(0, 210px) minmax(40px, 1fr) 108px; }
+}
+@media (max-width: 1000px) {
   .week-sum { grid-template-columns: minmax(0, 1fr); }
   .step { padding: 9px 12px; }
   .rank-list li { grid-template-columns: minmax(0, 1fr) 44px; }

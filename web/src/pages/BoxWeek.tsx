@@ -21,6 +21,7 @@ const span = (ws: string) => `${md(ws)}–${md(weekEnd(ws))}`
 const pctText = (r: number) => Math.round(r * 100) === 0 ? '0%' : `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(Math.round(r * 100))}%`
 const ratio = (a: number, b: number | null | undefined) => (b ? a / b - 1 : null)
 const nation = (c: string) => (c === '中華民國' ? '國片' : c)
+const WIDE = 1000   // 比這窄就把單片卡片收進排行裡（box.css 同一個數字）
 const TREND = 8   // 名次走勢往前看幾週
 const keyOf = (e: { id?: string; name: string }) => e.id ?? e.name
 
@@ -96,7 +97,7 @@ function WeekRail({ box, ws, onPick }: { box: BoxOffice; ws: string; onPick: (w:
 }
 
 function Body({ box, week, get, detail, follow }: { box: BoxOffice; week: Week; get: (d: string) => Week | null; detail: BoxFilms | null; follow: string[] }) {
-  const narrow = useNarrow()
+  const narrow = useNarrow(WIDE)
   const [chosen, setChosen] = useState('')
   const people = [...week.top, ...week.new.filter(n => !week.top.some(t => keyOf(t) === keyOf(n)))]
   const has = people.some(p => keyOf(p) === chosen)
